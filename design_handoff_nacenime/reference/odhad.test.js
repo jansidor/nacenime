@@ -51,3 +51,10 @@ test('Tvrdošín bez vlastných dát: približne podľa Dolného Kubína', () =>
   assert.equal(r.stav, 'ok'); assert.equal(r.uroven, 'susedný okres');
   assert.match(r.veta, /susednom okrese Dolný Kubín.*Pre okres Tvrdošín zatiaľ nemáme vlastné údaje\./);
 });
+
+test('Dom: zúžené pásmo okolo mediánu a preskočenie malej rozptýlenej skupiny', () => {
+  assert.deepEqual(pick(odhad(c, { typ: 'Dom', obec: 'Martin', vymera: 120 })),
+    { stav: 'ok', zdroj: 'Ponuky', uroven: 'obec', pouzity_stav: 'všetky', pocet: 36, od: 212000, do: 298000 });
+  assert.deepEqual(pick(odhad(c, { typ: 'Dom', obec: 'Martin', stav: 'Novostavba', vymera: 120 })),
+    { stav: 'ok', zdroj: 'Ponuky', uroven: 'okres', pouzity_stav: 'Novostavba', pocet: 21, od: 237000, do: 356000 });
+});
