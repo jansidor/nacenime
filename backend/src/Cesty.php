@@ -85,6 +85,8 @@ final class Cesty
             $_SERVER['SCRIPT_FILENAME'] ?? null,
             isset($_SERVER['DOCUMENT_ROOT']) && is_string($_SERVER['DOCUMENT_ROOT']) && $_SERVER['DOCUMENT_ROOT'] !== '' ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/x' : null,
             PHP_SAPI === 'cli' ? ($_SERVER['argv'][0] ?? null) : null,
+            // cron typu `cd …/web/current/backend && php bin/x.php`: logický priečinok je v PWD (getcwd() je rozbalený)
+            PHP_SAPI === 'cli' && is_string($_SERVER['argv'][0] ?? null) && is_string(getenv('PWD')) ? getenv('PWD') . '/' . $_SERVER['argv'][0] : null,
         ], 'is_string'));
         // Predkovia skutočnej cesty (odkaz release_X → napr. …/web/.releases/abc): shared s .env hneď vedľa.
         $logicke[] = $r . '/x';
