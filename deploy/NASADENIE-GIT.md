@@ -6,7 +6,7 @@ Hosting nasadzuje z Gitu do priečinkov `release_<čas>` a nemá SSH ani Compose
 - Workflow `.github/workflows/deploy-vetva.yml` spustí `deploy/zostav-deploy-strom.sh`. Strom obsahuje zdroje bez testov, CI a pokynov pre vývoj, plus `backend/vendor/` a stub pre `/api`. Výsledok sa uloží (force push) do vetvy `deploy`. Vetvu `main` to nemení.
 - `.env` a databáza **nie sú v kóde**. Patria do priečinka **`shared`** vedľa releaseov: `…/web/shared/.env` a `…/web/shared/var/nacenime.sqlite`. Pri každom novom release ostanú.
 - Backend si `shared` nájde sám (`backend/src/Cesty.php`): ak kód beží z `…/release_X/backend`, číta `.env` zo `…/shared/.env` a databázu ukladá do `…/shared/var/`. Pri bežnom vývoji sa nič nemení.
-- **Poistka:** ak je kód v `release_…` a priečinok `shared` neexistuje, API odpovie `503` a nič nezapíše. Databáza tak nikdy neskončí v nahrádzanom a verejnom priečinku.
+- **Poistka:** ak kód beží z nasadenia (priečinok `release_…` alebo strom so súborom `DEPLOY.txt`, aj keď ho hosting nazve inak, napr. `current` bez symlinku) a priečinok `shared` vedľa neho neexistuje, API odpovie `503` a nič nezapíše. Databáza tak nikdy neskončí v nahrádzanom a verejnom priečinku.
 
 ## Čo treba urobiť (raz, v hosting paneli a na GitHube)
 1. **GitHub → Actions → „Zostaviť vetvu deploy“ → Run workflow.** Vznikne vetva `deploy`.

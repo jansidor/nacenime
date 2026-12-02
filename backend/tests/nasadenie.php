@@ -28,6 +28,17 @@ $check('rozpozná nasadenie z Gitu', [true, false], [Cesty::jeNasadenie($root), 
 $check('bez shared: chyba nasadenia', true, Cesty::chybaNasadenia($root, new Config([])) !== null);
 $check('bez shared a s absolútnou cestou k DB: povolené', null, Cesty::chybaNasadenia($root, new Config(['NACENIME_DB_PATH' => '/var/data/n.sqlite'])));
 $check('vývoj: nikdy chyba nasadenia', null, Cesty::chybaNasadenia("$koren/backend", new Config([])));
+// Hosting nazve priečinok inak (napr. …/current bez symlinku): rozpozná sa podľa DEPLOY.txt, shared sa hľadá rovnako.
+$inak = "$web/current";
+exec('bash ' . escapeshellarg("$koren/deploy/zostav-deploy-strom.sh") . ' ' . escapeshellarg($inak) . ' --bez-vendor 2>&1');
+$check('iný názov priečinka: rozpozná nasadenie podľa DEPLOY.txt', true, Cesty::jeNasadenie("$inak/backend"));
+$check('iný názov priečinka bez shared: chyba nasadenia (nič sa nezapíše)', true, Cesty::chybaNasadenia("$inak/backend", new Config([])) !== null);
+$check('iný názov priečinka: databáza by išla do …/shared', "$web/shared/var/n.sqlite", (function () use ($inak, $web) {
+    mkdir("$web/shared");
+    $p = Cesty::dbCesta(new Config(['NACENIME_DB_PATH' => 'var/n.sqlite']), "$inak/backend");
+    rmdir("$web/shared");
+    return $p;
+})());
 
 // HTTP: docroot = design_handoff_nacenime (ako index.html v nasadení), všetky požiadavky ide cez api.php
 $port = random_int(20000, 40000);

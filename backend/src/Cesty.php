@@ -15,10 +15,16 @@ final class Cesty
         return str_replace('\\', '/', realpath($root) ?: $root);
     }
 
-    /** Beží kód z nasadenia (…/release_X/backend)? */
+    /**
+     * Beží kód z nasadenia? Rozpozná sa podľa priečinka …/release_X/backend alebo podľa značky DEPLOY.txt,
+     * ktorú má každý strom z vetvy `deploy` (deploy/zostav-deploy-strom.sh). Značka chráni aj vtedy, keď hosting
+     * nazve priečinok inak alebo kód skopíruje (napr. …/current/backend bez symlinku): bez nej by sa databáza
+     * potichu vytvorila v nahrádzanom priečinku a pri ďalšom nasadení by sa stratila.
+     */
     public static function jeNasadenie(string $root): bool
     {
-        return preg_match('#/release_[^/]+/backend$#', self::skutocna($root)) === 1;
+        $r = self::skutocna($root);
+        return preg_match('#/release_[^/]+/backend$#', $r) === 1 || is_file(dirname($r) . '/DEPLOY.txt');
     }
 
     /** Priečinok `shared` vedľa releaseov, ak existuje a ide o nasadenie. */
