@@ -15,6 +15,21 @@ final class Cesty
 {
     /** Názov značky v koreni nasadeného stromu (deploy/zostav-deploy-strom.sh). */
     public const ZNACKA = 'DEPLOY.txt';
+    /** Cesta k shared, ktorú si v koreni releasu zapamätá cron (vidí ju cez logickú cestu), aby ju našiel aj web. */
+    public const ZAPAMATANE = 'SHARED.txt';
+
+    /**
+     * Cron (bin/odosli-pdf.php) zapíše nájdenú cestu k shared do koreňa aktuálneho releasu. Web, ktorý vidí len
+     * rozbalenú cestu (release ako odkaz inam), ju odtiaľ prečíta. Nový release ju dostane do minúty (ďalší beh cronu);
+     * dovtedy web odpovedá 503 a nič nezapíše.
+     */
+    public static function zapamataj(string $root, string $shared): void
+    {
+        $f = dirname(self::skutocna($root)) . '/' . self::ZAPAMATANE;
+        if (self::jeNasadenie($root) && @file_get_contents($f) !== $shared . "\n") {
+            @file_put_contents($f, $shared . "\n", LOCK_EX);
+        }
+    }
 
     /** Skutočná cesta (bez `..` a symlinkov): stub v inom priečinku načíta index.php cez `../backend/public`. */
     private static function skutocna(string $root): string
@@ -32,9 +47,11 @@ final class Cesty
     /**
      * Priečinok `shared` pri nasadení, inak null. Poradie:
      * 1. riadok `shared: /absolútna/cesta` v DEPLOY.txt (premenná NACENIME_SHARED_DIR v GitHub Actions),
-     * 2. súrodenec skutočnej cesty (…/release_X/backend → …/shared),
+     * 2. cesta zapamätaná cronom v SHARED.txt (pozri zapamataj()), ak tam je .env,
+     *    a súrodenec skutočnej cesty (…/release_X/backend → …/shared),
      * 3. predkovia „logickej“ cesty, ktorou bol skript spustený (cron: …/web/current/backend/bin/x.php,
-     *    web: SCRIPT_FILENAME), ak obsahujú shared/.env. To pokrýva release_X ako odkaz inam.
+     *    web: SCRIPT_FILENAME, DOCUMENT_ROOT) a predkovia skutočnej cesty, ak obsahujú shared/.env.
+     *    To pokrýva release_X ako odkaz inam bez akejkoľvek konfigurácie.
      * @param list<string>|null $logicke cesty na testy (inak z $_SERVER)
      */
     public static function zdielany(string $root, ?array $logicke = null): ?string
@@ -59,8 +76,18 @@ final class Cesty
         if (is_string($znacka) && preg_match('/^shared:\s*(\/\S+)\s*$/m', $znacka, $m) === 1) {
             $k[] = [rtrim($m[1], '/'), false];
         }
+        $zapamatane = @file_get_contents(dirname($r) . '/' . self::ZAPAMATANE);
+        if (is_string($zapamatane) && preg_match('/^(\/\S+)\s*$/', $zapamatane, $m) === 1) {
+            $k[] = [rtrim($m[1], '/'), true];
+        }
         $k[] = [dirname($r, 2) . '/shared', false];
-        $logicke ??= array_values(array_filter([$_SERVER['SCRIPT_FILENAME'] ?? null, PHP_SAPI === 'cli' ? ($_SERVER['argv'][0] ?? null) : null], 'is_string'));
+        $logicke ??= array_values(array_filter([
+            $_SERVER['SCRIPT_FILENAME'] ?? null,
+            isset($_SERVER['DOCUMENT_ROOT']) && is_string($_SERVER['DOCUMENT_ROOT']) && $_SERVER['DOCUMENT_ROOT'] !== '' ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/x' : null,
+            PHP_SAPI === 'cli' ? ($_SERVER['argv'][0] ?? null) : null,
+        ], 'is_string'));
+        // Predkovia skutočnej cesty (odkaz release_X → napr. …/web/.releases/abc): shared s .env hneď vedľa.
+        $logicke[] = $r . '/x';
         foreach ($logicke as $p) {
             $p = str_replace('\\', '/', $p);
             if ($p === '' || $p[0] !== '/') {

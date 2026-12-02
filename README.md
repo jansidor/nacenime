@@ -39,7 +39,7 @@ curl -s -X POST localhost:8080/api/odhad -H 'Content-Type: application/json' \
 
 ## Testy
 ```bash
-for t in run api pdf oznamenia crm cennik prevadzka http subeznost fuzz nasadenie zluc; do php backend/tests/$t.php || break; done
+for t in run api pdf oznamenia crm cennik prevadzka http subeznost fuzz nasadenie zluc odkaz; do php backend/tests/$t.php || break; done
 backend/tests/parity.sh        # PHP vs. JS referencia
 php backend/bin/kontrola-cennika.php
 node design_handoff_nacenime/cookies/test.cjs   # v prehliadači (Playwright)
