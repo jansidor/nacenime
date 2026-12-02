@@ -39,6 +39,31 @@ $check('iný názov priečinka: databáza by išla do …/shared', "$web/shared/
     rmdir("$web/shared");
     return $p;
 })());
+$check('bez shared: dbCesta vyhodí výnimku (cron nezapíše do releasu)', true, (function () use ($inak) {
+    try { Cesty::dbCesta(new Config([]), "$inak/backend"); return false; } catch (RuntimeException) { return true; }
+})());
+// release_X je odkaz (symlink) na priečinok inde: skutočná cesta nemá súrodenca shared, nájde sa cez logickú cestu.
+mkdir("$web/ulozisko");
+$skutocny = "$web/ulozisko/abc123";
+exec('bash ' . escapeshellarg("$koren/deploy/zostav-deploy-strom.sh") . ' ' . escapeshellarg($skutocny) . ' --bez-vendor 2>&1');
+symlink($skutocny, "$web/release_20261202133142");
+$rootOdkaz = "$web/release_20261202133142/backend"; // PHP z neho cez __DIR__ vidí $skutocny/backend
+$cron = ["$web/current-odkaz/backend/bin/odosli-pdf.php"];
+symlink("$web/release_20261202133142", "$web/current-odkaz");
+$check('odkaz: rozpozná nasadenie', true, Cesty::jeNasadenie($rootOdkaz));
+$check('odkaz bez shared: nič nenájde', null, Cesty::zdielany($rootOdkaz, $cron));
+mkdir("$web/shared");
+$check('odkaz: shared bez .env sa cez logickú cestu nepoužije', null, Cesty::zdielany($rootOdkaz, $cron));
+file_put_contents("$web/shared/.env", "NACENIME_MAKLER_NAME=X\n");
+$check('odkaz: shared sa nájde cez logickú cestu cronu', "$web/shared", Cesty::zdielany($rootOdkaz, $cron));
+$check('odkaz: shared sa nájde cez SCRIPT_FILENAME webu', "$web/shared", Cesty::zdielany($rootOdkaz, ["$web/current-odkaz/design_handoff_nacenime/api.php"]));
+file_put_contents("$skutocny/DEPLOY.txt", "shared: $web/ulozisko/\n", FILE_APPEND);
+mkdir("$web/ulozisko/var");
+$check('DEPLOY.txt so „shared:“ má prednosť', "$web/ulozisko", Cesty::zdielany($rootOdkaz, []));
+unlink("$web/shared/.env");
+rmdir("$web/shared");
+unlink("$web/current-odkaz");
+unlink("$web/release_20261202133142");
 
 // HTTP: docroot = design_handoff_nacenime (ako index.html v nasadení), všetky požiadavky ide cez api.php
 $port = random_int(20000, 40000);

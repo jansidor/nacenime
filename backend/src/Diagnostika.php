@@ -42,6 +42,7 @@ final class Diagnostika
 
         if (($ch = Cesty::chybaNasadenia($root, $c)) !== null) {
             $chyba($ch);
+            return $r; // bez shared nemá zmysel kontrolovať databázu ani .env
         }
         $db = Cesty::dbCesta($c, $root);
         $dir = dirname($db);

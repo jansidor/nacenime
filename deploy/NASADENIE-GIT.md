@@ -6,7 +6,9 @@ Hosting nasadzuje z Gitu do priečinkov `release_<čas>` a nemá SSH ani Compose
 - Workflow `.github/workflows/deploy-vetva.yml` spustí `deploy/zostav-deploy-strom.sh`. Strom obsahuje zdroje bez testov, CI a pokynov pre vývoj, plus `backend/vendor/` a stub pre `/api`. Výsledok sa uloží (force push) do vetvy `deploy`. Vetvu `main` to nemení.
 - `.env` a databáza **nie sú v kóde**. Patria do priečinka **`shared`** vedľa releaseov: `…/web/shared/.env` a `…/web/shared/var/nacenime.sqlite`. Pri každom novom release ostanú.
 - Backend si `shared` nájde sám (`backend/src/Cesty.php`): ak kód beží z `…/release_X/backend`, číta `.env` zo `…/shared/.env` a databázu ukladá do `…/shared/var/`. Pri bežnom vývoji sa nič nemení.
-- **Poistka:** ak kód beží z nasadenia (priečinok `release_…` alebo strom so súborom `DEPLOY.txt`, aj keď ho hosting nazve inak, napr. `current` bez symlinku) a priečinok `shared` vedľa neho neexistuje, API odpovie `503` a nič nezapíše. Databáza tak nikdy neskončí v nahrádzanom a verejnom priečinku.
+- **Kde sa hľadá `shared`:** (1) riadok `shared: /absolútna/cesta` v `DEPLOY.txt`, ktorý sa doplní z premennej **`NACENIME_SHARED_DIR`** (GitHub → Settings → Secrets and variables → Actions → Variables; odporúčané, cestu vidno v príkaze cronu v paneli), (2) súrodenec skutočnej cesty kódu (`…/release_X/backend` → `…/shared`), (3) predkovia cesty, ktorou bol spustený cron alebo web, ak obsahujú `shared/.env`. Bod 3 pokrýva aj `release_X` ako odkaz (symlink) inam, čo sa stalo 2. 12. 2026.
+- **Poistka:** ak kód beží z nasadenia (priečinok `release_…` alebo strom so súborom `DEPLOY.txt`) a `shared` sa nenájde, API odpovie `503` a cron skončí chybou. Nič sa nezapíše, databáza tak nikdy neskončí v nahrádzanom priečinku.
+- **Jednorazové zlúčenie databáz:** `backend/bin/zluc-db.php <zdroj.sqlite> [--naostro]` prenesie odhady a leady z inej databázy do tej v `shared` (bez `--naostro` len vypíše počty).
 
 ## Čo treba urobiť (raz, v hosting paneli a na GitHube)
 1. **GitHub → Actions → „Zostaviť vetvu deploy“ → Run workflow.** Vznikne vetva `deploy`.

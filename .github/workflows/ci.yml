@@ -43,6 +43,8 @@ jobs:
         run: php backend/tests/cennik.php
       - name: Simulácia nasadenia (shared, .env, databáza)
         run: php backend/tests/nasadenie.php
+      - name: Zlúčenie databáz (bin/zluc-db.php)
+        run: php backend/tests/zluc.php
       - name: HTTP integračné testy
         run: php backend/tests/http.php
       - name: Dom (podlažia, pozemok, stavby)
