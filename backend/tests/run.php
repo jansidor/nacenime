@@ -71,4 +71,19 @@ $vlastne = json_decode(file_get_contents($cennik), true);
 $vlastne['cennik'][] = ['kluc' => 'Predaje|Byt|okres Tvrdošín|všetky', 'zdroj' => 'Predaje', 'typ' => 'Byt', 'uroven' => 'okres', 'lokalita' => 'okres Tvrdošín', 'stav' => 'všetky', 'pocet' => 10, 'q1' => 1000, 'median' => 1100, 'q3' => 1200];
 $check('vlastné dáta okresu majú prednosť pred susedným', ['okres', 60000, 72000], [($x = (new Odhad($vlastne))->odhad(['typ' => 'Byt', 'obec' => 'Trstená', 'stav' => 'Pôvodný', 'vymera' => 60]))['uroven'], $x['od'], $x['do']]);
 
+// Dom: zúžené pásmo okolo mediánu, preskočenie malej rozptýlenej skupiny, poistka „málo dát“
+$r = $o->odhad(['typ' => 'Dom', 'obec' => 'Martin', 'stav' => null, 'vymera' => 120]);
+$check('Dom Martin 120: pásmo (q1+medián)/2 až (medián+q3)/2', ['ok', 'obec', 36, 212000, 298000], $pick($r, ['stav', 'uroven', 'pocet', 'od', 'do']));
+$r = $o->odhad(['typ' => 'Dom', 'obec' => 'Martin', 'stav' => 'Novostavba', 'vymera' => 120]);
+$check('Dom Martin novostavba: malá rozptýlená skupina obce (n=9) sa preskočí, použije sa okres', ['ok', 'okres', 'Novostavba', 21, 237000, 356000], $pick($r, ['stav', 'uroven', 'pouzity_stav', 'pocet', 'od', 'do']));
+$r = $o->odhad(['typ' => 'Dom', 'obec' => 'Vrútky', 'stav' => null, 'vymera' => 120]);
+$check('Dom Vrútky: okres namiesto rozptýlenej obce', ['okres', 82, 212000, 291000], $pick($r, ['uroven', 'pocet', 'od', 'do']));
+$check('Byt sa nemení (celé q1–q3)', [111000, 132000], $pick($o->odhad(['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60]), ['od', 'do']));
+$umely = json_decode(file_get_contents($cennik), true);
+$umely['cennik'] = array_values(array_filter($umely['cennik'], fn($g) => !($g['typ'] === 'Dom' && str_contains($g['lokalita'], 'Martin'))));
+$umely['cennik'][] = ['kluc' => 'Ponuky|Dom|okres Martin|všetky', 'zdroj' => 'Ponuky', 'typ' => 'Dom', 'uroven' => 'okres', 'lokalita' => 'okres Martin', 'stav' => 'všetky', 'pocet' => 9, 'q1' => 1000, 'median' => 2000, 'q3' => 3000];
+$check('Dom: jediná skupina je rozptýlená, použije sa', ['ok', 9], $pick((new Odhad($umely))->odhad(['typ' => 'Dom', 'obec' => 'Martin', 'stav' => null, 'vymera' => 120]), ['stav', 'pocet']));
+$umely['cennik'][count($umely['cennik']) - 1]['q3'] = 6000;
+$check('Dom: pomer do/od nad 1,8 aj po zúžení → málo dát', ['málo dát', null], $pick((new Odhad($umely))->odhad(['typ' => 'Dom', 'obec' => 'Martin', 'stav' => null, 'vymera' => 120]), ['stav', 'od']));
+
 exit($fail > 0 ? 1 : 0);
