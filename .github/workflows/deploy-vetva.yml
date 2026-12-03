@@ -22,6 +22,8 @@ jobs:
           coverage: none
           extensions: mbstring, pdo_sqlite, curl, dom, gd
       - name: Zostaviť strom na nasadenie
+        env:
+          NACENIME_SHARED_DIR: ${{ vars.NACENIME_SHARED_DIR }}
         run: deploy/zostav-deploy-strom.sh "$RUNNER_TEMP/deploy"
       - name: Overiť strom (bez tajomstiev a testov, s knižnicami)
         run: |

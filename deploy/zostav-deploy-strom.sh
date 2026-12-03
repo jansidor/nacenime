@@ -25,4 +25,9 @@ cp "$koren/deploy/hosting/api-crm.php" "$ciel/crm/api.php"
 cp "$koren/deploy/hosting/htaccess-crm" "$ciel/crm/.htaccess"
 cp -r "$ciel/design_handoff_nacenime/vendor" "$ciel/crm/vendor"
 printf 'zdroj: %s\nzostavené: %s\n' "$(git rev-parse HEAD)" "$(date -u +%FT%TZ)" > "$ciel/DEPLOY.txt"
+# Voliteľne pevná cesta k shared na serveri (premenná NACENIME_SHARED_DIR v GitHub Actions). Backend ju použije prednostne.
+if [ -n "${NACENIME_SHARED_DIR:-}" ]; then
+  case "$NACENIME_SHARED_DIR" in /*) ;; *) echo "NACENIME_SHARED_DIR musí byť absolútna cesta" >&2; exit 1 ;; esac
+  printf 'shared: %s\n' "$NACENIME_SHARED_DIR" >> "$ciel/DEPLOY.txt"
+fi
 echo "Hotovo: $ciel ($(find "$ciel" -type f | wc -l) súborov)"
