@@ -119,6 +119,7 @@ final class Crm
         }
         $this->db->nastavHeslo((int) $u['id'], $heslo);
         $this->db->zrusRelacieUzivatela((int) $u['id']); // nové heslo odhlási všetky staré relácie (aj prípadného útočníka)
+        $this->db->zrusOdkazyUzivatela((int) $u['id']); // aj staršie odkazy z e-mailu (napr. z uniknutej schránky) prestanú platiť
         $this->db->audit($u['meno'], 'nastavenie hesla');
         return [200, ['ok' => true], [$this->db->novyToken('crm_relacie', (int) $u['id'], self::RELACIA_S), self::RELACIA_S]];
     }

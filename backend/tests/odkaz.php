@@ -86,4 +86,10 @@ file_put_contents("$web/shared/zlucit.txt", "../../etc/passwd.sqlite\nnaostro\n"
 $cron();
 $check('spúšťač s „..“: odmietne', true, str_contains((string) file_get_contents("$web/shared/zlucit.log"), 'Neplatný spúšťač'));
 $check('žiadna databáza v releasi', false, is_file("$ciel/backend/var/nacenime.sqlite"));
+// Súbežný beh cronu: kým drží zámok predošlý beh, nový nič neposiela (inak by klient dostal PDF dvakrát).
+$zamok = fopen("$web/shared/var/odosli-pdf.lock", 'c');
+flock($zamok, LOCK_EX);
+$check('súbežný beh cronu sa preskočí', true, str_contains($cron(), 'Predošlý beh ešte beží'));
+flock($zamok, LOCK_UN);
+$check('po skončení predošlého behu cron beží', true, str_contains($cron(), 'Odoslané:'));
 exit($fail > 0 ? 1 : 0);

@@ -33,17 +33,22 @@ $check('neznáma cesta = 404', 404, $api->handle('GET', '/api/nic')[0]);
 
 // kontakty
 $check('pdf bez e-mailu', [422, 'Zadajte e-mail.'], [($x = $api->handle('POST', '/api/kontakt/pdf', ['email' => 'zle']))[0], $x[1]['chyby']['email']]);
-$check('pdf ok, súhlas predvolene nie', [200, 0], [$api->handle('POST', '/api/kontakt/pdf', ['email' => 'a@b.sk', 'odhad_id' => 1])[0], $st->kontakty('pdf')[0]['suhlas']]);
+$check('pdf ok, súhlas predvolene nie', [200, 0], [$api->handle('POST', '/api/kontakt/pdf', ['email' => 'a@b.sk', 'odhad_id' => 1, 'odhad_kluc' => $r['odhad_kluc']])[0], $st->kontakty('pdf')[0]['suhlas']]);
+$check('cudzí odhad bez kľúča: 422', 422, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'utocnik@x.sk', 'odhad_id' => 1])[0]);
+$check('cudzí odhad so zlým kľúčom: 422', 422, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'utocnik@x.sk', 'odhad_id' => 1, 'odhad_kluc' => str_repeat('0', 32)])[0]);
+$check('kľúč nie je text: 422', 422, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'utocnik@x.sk', 'odhad_id' => 1, 'odhad_kluc' => ['x']])[0]);
+$check('kľúč je náhodný a v DB len hash', [true, false], [(bool) preg_match('/^[0-9a-f]{32}$/', $r['odhad_kluc']), $st->pdo()->query('SELECT kluc FROM odhady WHERE id = 1')->fetchColumn() === $r['odhad_kluc']]);
 $api->handle('POST', '/api/kontakt/pdf', ['email' => 'c@d.sk', 'suhlas' => true]);
 $check('pdf súhlas true', 1, $st->kontakty('pdf')[1]['suhlas']);
 $check('pdf súhlas "true" (string) neplatí', 0, ($api->handle('POST', '/api/kontakt/pdf', ['email' => 'e@f.sk', 'suhlas' => 'true'])) ? $st->kontakty('pdf')[2]['suhlas'] : -1);
 $check('neznámy odhad_id', 422, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'a@b.sk', 'odhad_id' => 999])[0]);
 $check('telefón < 9 číslic', 422, $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 12'])[0]);
 $check('telefón s písmenami', 422, $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0900abc1234'])[0]);
-$check('telefón ok', [200, 'Ďakujeme, ozveme sa vám.'], [($x = $api->handle('POST', '/api/kontakt/makler', ['telefon' => '+421 900 123 456', 'odhad_id' => 1]))[0], $x[1]['sprava']]);
+$check('telefón ok', [200, 'Ďakujeme, ozveme sa vám.'], [($x = $api->handle('POST', '/api/kontakt/makler', ['telefon' => '+421 900 123 456', 'odhad_id' => 1, 'odhad_kluc' => $r['odhad_kluc']]))[0], $x[1]['sprava']]);
 $check('mimo regiónu e-mail', [200, 'Ďakujeme, dáme vám vedieť.'], [($x = $api->handle('POST', '/api/kontakt/mimo-regionu', ['email' => 'x@y.sk']))[0], $x[1]['sprava']]);
 $check('honeypot: úspech, ale neuloží', [200, 0], [$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'web' => 'spam'])[0], count($st->kontakty('mimo_regionu')) - 1]);
 $check('honeypot makler neuložený', 1, count($st->kontakty('makler')));
+$check('telefonát s cudzím odhadom bez kľúča: uloží sa bez odhadu', [200, null], [$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0944 555 666', 'odhad_id' => 1])[0], array_slice($st->kontakty('makler'), -1)[0]['odhad_id']]);
 
 // SQL injection v texte sa uloží ako text
 $api->handle('POST', '/api/odhad', ['obec' => "Martin'); DROP TABLE odhady;--"] + $valid);
@@ -114,11 +119,11 @@ $check('health nie je limitovaný', 200, $apiL->handle('GET', '/api/health', [],
 
 // leady a CSV
 [$gl, $sl] = $nova();
-$gl->handle('POST', '/api/odhad', ['obec' => 'Martin', 'stav' => 'Pôvodný'] + $valid);
-$gl->handle('POST', '/api/kontakt/makler', ['telefon' => '+421 900 123 456', 'odhad_id' => 1]);
-$gl->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@suhlasu.sk', 'odhad_id' => 1]);
+$kgl = $gl->handle('POST', '/api/odhad', ['obec' => 'Martin', 'stav' => 'Pôvodný'] + $valid)[1]['odhad_kluc'];
+$gl->handle('POST', '/api/kontakt/makler', ['telefon' => '+421 900 123 456', 'odhad_id' => 1, 'odhad_kluc' => $kgl]);
+$gl->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@suhlasu.sk', 'odhad_id' => 1, 'odhad_kluc' => $kgl]);
 $gl->handle('POST', '/api/kontakt/pdf', ['email' => '=HYPERLINK("http://zle")@x.sk', 'suhlas' => true]); // neplatný e-mail
-$gl->handle('POST', '/api/kontakt/pdf', ['email' => 'so@suhlasom.sk', 'suhlas' => true, 'odhad_id' => 1]);
+$gl->handle('POST', '/api/kontakt/pdf', ['email' => 'so@suhlasom.sk', 'suhlas' => true, 'odhad_id' => 1, 'odhad_kluc' => $kgl]);
 $check('leady: makler + pdf so súhlasom', ['makler', 'pdf'], array_column($sl->leady(), 'druh'));
 $check('leady od dátumu v budúcnosti', [], $sl->leady('2999-01-01'));
 $check('CSV neutralizuje vzorce', ["'=SUM(A1)", "'+421900", "'-1", "'@x", 'bežný', ''], array_map([Leady::class, 'bezpecne'], ['=SUM(A1)', '+421900', '-1', '@x', 'bežný', '']));
@@ -128,29 +133,40 @@ $check('CSV obsahuje telefón ako text', true, str_contains($csv, "'+421 900 123
 
 // duplicity
 [$gd, $sd] = $nova();
-$gd->handle('POST', '/api/odhad', $valid);
-for ($i = 0; $i < 3; $i++) { $gd->handle('POST', '/api/kontakt/pdf', ['email' => 'Jozo@Example.SK', 'odhad_id' => 1]); }
+$kgd = $gd->handle('POST', '/api/odhad', $valid)[1]['odhad_kluc'];
+for ($i = 0; $i < 3; $i++) { $gd->handle('POST', '/api/kontakt/pdf', ['email' => 'Jozo@Example.SK', 'odhad_id' => 1, 'odhad_kluc' => $kgd]); }
 $check('3× to isté PDF = 1 záznam', 1, count($sd->kontakty('pdf')));
-$gd->handle('POST', '/api/kontakt/pdf', ['email' => 'jozo@example.sk', 'odhad_id' => 1, 'suhlas' => true]);
+$gd->handle('POST', '/api/kontakt/pdf', ['email' => 'jozo@example.sk', 'odhad_id' => 1, 'odhad_kluc' => $kgd, 'suhlas' => true]);
 $check('opakovanie so súhlasom doplní súhlas, nie nový záznam', [1, 1], [count($sd->kontakty('pdf')), $sd->kontakty('pdf')[0]['suhlas']]);
-$gd->handle('POST', '/api/kontakt/pdf', ['email' => 'jozo@example.sk', 'odhad_id' => 1]);
+$gd->handle('POST', '/api/kontakt/pdf', ['email' => 'jozo@example.sk', 'odhad_id' => 1, 'odhad_kluc' => $kgd]);
 $check('opakovanie bez súhlasu súhlas nezruší', 1, $sd->kontakty('pdf')[0]['suhlas']);
-$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 123 456', 'odhad_id' => 1]);
-$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'odhad_id' => 1]);
-$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0900-123-456', 'odhad_id' => 1]);
+$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 123 456', 'odhad_id' => 1, 'odhad_kluc' => $kgd]);
+$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'odhad_id' => 1, 'odhad_kluc' => $kgd]);
+$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0900-123-456', 'odhad_id' => 1, 'odhad_kluc' => $kgd]);
 $check('telefón v rôznom zápise = 1 záznam', 1, count($sd->kontakty('makler')));
-$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 222 333', 'odhad_id' => 1]);
+$gd->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 222 333', 'odhad_id' => 1, 'odhad_kluc' => $kgd]);
 $check('iný telefón = nový záznam', 2, count($sd->kontakty('makler')));
 $id1 = $sd->ulozKontakt('mimo_regionu', 'x@y.sk', null, false, null, 600, 1000);
 $check('po uplynutí okna sa uloží znova', true, $id1 !== $sd->ulozKontakt('mimo_regionu', 'x@y.sk', null, false, null, 600, 1000 + 601));
 $check('v okne sa neuloží', true, ($id2 = $sd->ulozKontakt('mimo_regionu', 'z@y.sk', null, false, null, 600, 5000)) === $sd->ulozKontakt('mimo_regionu', 'z@y.sk', null, false, null, 600, 5100));
 $check('rovnaký e-mail pre iný odhad = nový záznam', true, $sd->ulozKontakt('pdf', 'jozo@example.sk', null, false, null) !== $sd->kontakty('pdf')[0]['id']);
 
+// strop PDF na jeden e-mail za 24 h
+[$gs, $ss] = $nova(['NACENIME_PDF_NA_EMAIL' => '2']);
+for ($i = 0; $i < 4; $i++) {
+    $o = $gs->handle('POST', '/api/odhad', $valid)[1];
+    $kody[$i] = $gs->handle('POST', '/api/kontakt/pdf', ['email' => $i % 2 ? 'Obet@Example.sk' : 'obet@example.sk', 'odhad_id' => $o['odhad_id'], 'odhad_kluc' => $o['odhad_kluc']])[0];
+}
+$check('strop PDF na e-mail: odpoveď vždy 200, uložia sa 2', [[200, 200, 200, 200], 2], [array_slice($kody, 0, 4), count($ss->kontakty('pdf'))]);
+$o = $gs->handle('POST', '/api/odhad', $valid)[1];
+$gs->handle('POST', '/api/kontakt/pdf', ['email' => 'iny@example.sk', 'odhad_id' => $o['odhad_id'], 'odhad_kluc' => $o['odhad_kluc']]);
+$check('strop PDF: iný e-mail prejde', 3, count($ss->kontakty('pdf')));
+
 // GDPR
 [$g2, $s2] = $nova();
-$g2->handle('POST', '/api/odhad', $valid);
-$g2->handle('POST', '/api/kontakt/pdf', ['email' => 'jozo@example.sk', 'odhad_id' => 1]);
-$g2->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'odhad_id' => 1]);
+$kg2 = $g2->handle('POST', '/api/odhad', $valid)[1]['odhad_kluc'];
+$g2->handle('POST', '/api/kontakt/pdf', ['email' => 'jozo@example.sk', 'odhad_id' => 1, 'odhad_kluc' => $kg2]);
+$g2->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'odhad_id' => 1, 'odhad_kluc' => $kg2]);
 $check('export podľa e-mailu', ['jozo@example.sk'], array_column($s2->najdiKontakty('jozo@example.sk'), 'email'));
 $check('zmazanie e-mailu', 1, $s2->zmazKontakty('jozo@example.sk'));
 $check('telefón ostal (odhad ešte potrebný)', 1, count($s2->najdiKontakty('0900123456')));
@@ -165,15 +181,15 @@ $check('retencia: staré ide preč', 1, $s2->zmazStarsie(24, strtotime('+30 mont
 
 // nepovinné meno pri žiadosti o telefonát
 $sm = new Storage(':memory:'); $am = new Api($odhad, new Config(['NACENIME_RATE_LIMIT' => '0']), $sm);
-$om = $am->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60])[1]['odhad_id'];
-$am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 111 222', 'meno' => "  Jana \t Nováková\u{0000} ", 'odhad_id' => $om]);
+$om = ($omR = $am->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60]))[1]['odhad_id'];
+$am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 111 222', 'meno' => "  Jana \t Nováková\u{0000} ", 'odhad_id' => $om, 'odhad_kluc' => $omR[1]['odhad_kluc']]);
 $check('meno sa uloží očistené', 'Jana Nováková', $sm->kontakty('makler')[0]['meno'] ?? null);
-$am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 333 444', 'meno' => '   ', 'odhad_id' => $om]);
+$am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 333 444', 'meno' => '   ', 'odhad_id' => $om, 'odhad_kluc' => $omR[1]['odhad_kluc']]);
 $k2 = $sm->kontakty('makler')[1] ?? [];
 $check('prázdne meno = null', [true, null], [array_key_exists('meno', $k2), $k2['meno'] ?? null]);
-$check('meno dlhšie ako 80 znakov: 422', [422, 'meno'], [($x = $am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 555 666', 'meno' => str_repeat('a', 81), 'odhad_id' => $om]))[0], array_key_first($x[1]['chyby'] ?? [])]);
-$check('meno nie je text: ignoruje sa', 200, $am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 777 888', 'meno' => ['x'], 'odhad_id' => $om])[0]);
-$am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 111 222', 'odhad_id' => $om]);
+$check('meno dlhšie ako 80 znakov: 422', [422, 'meno'], [($x = $am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 555 666', 'meno' => str_repeat('a', 81), 'odhad_id' => $om, 'odhad_kluc' => $omR[1]['odhad_kluc']]))[0], array_key_first($x[1]['chyby'] ?? [])]);
+$check('meno nie je text: ignoruje sa', 200, $am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 777 888', 'meno' => ['x'], 'odhad_id' => $om, 'odhad_kluc' => $omR[1]['odhad_kluc']])[0]);
+$am->handle('POST', '/api/kontakt/makler', ['telefon' => '0900 111 222', 'odhad_id' => $om, 'odhad_kluc' => $omR[1]['odhad_kluc']]);
 $check('opakovaná žiadosť bez mena meno nezmaže', 'Jana Nováková', $sm->kontakty('makler')[0]['meno']);
 
 // monitoring cronu: /api/health/fronta
@@ -182,7 +198,7 @@ $t0 = strtotime('2026-11-16 10:00:00 UTC');
 $check('cron ešte nebežal: 503', [503, 'cron nebeží'], [($x = $af->healthFronta($t0))[0], $x[1]['stav']]);
 $sf->nastavStav('cron_posledny', (string) ($t0 - 60));
 $check('cron beží, prázdna fronta: 200', [200, 'ok', 1, 0], [($x = $af->healthFronta($t0))[0], $x[1]['stav'], $x[1]['cron_pred_minutami'], $x[1]['cakajuce']]);
-$of = $af->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60])[1]['odhad_id'];
+$of = ($ofR = $af->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60]))[1]['odhad_id'];
 $sf->ulozKontakt('pdf', 'a@b.sk', null, false, $of, 600, $t0 - 120);
 $check('PDF čaká 2 minúty: ešte ok', [200, 1], [($x = $af->healthFronta($t0))[0], $x[1]['cakajuce']]);
 $sf->nastavStav('cron_posledny', (string) ($t0 + 17 * 60)); // cron beží, ale PDF neodchádza (napr. zlé SMTP)

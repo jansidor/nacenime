@@ -52,10 +52,10 @@ $check('súčet nad 2000 m²', 422, $chyba(['podlazia' => ['prizemie' => 1500, '
 $check('byt s poľom dom sa ignoruje', [200, 66.0], [($x = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Pôvodný', 'vymera' => 66, 'dom' => ['podlazia' => ['prizemie' => 500]]]))[0], (float) $st->odhad($x[1]['odhad_id'])['vymera']]);
 
 // Uloženie a lead
-$id = $api->handle('POST', '/api/odhad', $dom(['podlazia' => ['prizemie' => 80, 'poschodie1' => 60, 'pivnica' => 40], 'pozemok' => '600', 'bazen' => 'maly', 'stavby' => ['domcek']]))[1]['odhad_id'];
+$id = ($idR = $api->handle('POST', '/api/odhad', $dom(['podlazia' => ['prizemie' => 80, 'poschodie1' => 60, 'pivnica' => 40], 'pozemok' => '600', 'bazen' => 'maly', 'stavby' => ['domcek']])))[1]['odhad_id'];
 $popis = (string) $st->odhad($id)['dom_popis'];
 $check('popis v databáze', [true, true, true, true], [str_contains($popis, '1. poschodie 60 m²'), str_contains($popis, 'rátaná plocha 152 m²'), str_contains($popis, '600 m²'), str_contains($popis, 'bazén do 15 m²')]);
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'odhad_id' => $id]);
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0900123456', 'odhad_id' => $id, 'odhad_kluc' => $idR[1]['odhad_kluc']]);
 $lead = $st->cakajuceOznamenia(5)[0] ?? [];
 [, $telo] = \Nacenime\Oznamovac::sprava($lead);
 $check('e-mail makléra obsahuje popis domu', true, str_contains($telo, 'Dom: Podlažia:'));

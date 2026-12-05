@@ -90,13 +90,17 @@ final class Api
         // Meno makléra je jedna hodnota z konfigurácie.
         $r['makler'] = $this->config->get('MAKLER_NAME', '[MENO MAKLÉRA]');
         if ($r['stav'] !== 'mimo regiónu') {
-            $r['odhad_id'] = $this->uloz($body, $v, $r, $dom);
+            // Kľúč dostane len ten, kto odhad vypočítal. Bez neho sa k odhadu nedá pripojiť kontakt,
+            // inak by si ktokoľvek mohol dať poslať PDF cudzieho odhadu (adresa, cena) zmenou poradového odhad_id.
+            $kluc = bin2hex(random_bytes(16));
+            $r['odhad_id'] = $this->uloz($body, $v, $r, $dom, $kluc);
+            $r['odhad_kluc'] = $kluc;
         }
         return [200, $r];
     }
 
     /** @param array<string, mixed> $body @param array<string, mixed> $v @param array<string, mixed> $r */
-    private function uloz(array $body, array $v, array $r, ?array $dom = null): int
+    private function uloz(array $body, array $v, array $r, ?array $dom, string $kluc): int
     {
         $a = is_array($body['adresa'] ?? null) ? $body['adresa'] : [];
         $txt = fn(mixed $x, int $max): ?string => is_string($x) && trim($x) !== '' ? mb_substr(trim($x), 0, $max) : null;
@@ -109,7 +113,7 @@ final class Api
             'dovod' => $txt($body['dovod'] ?? null, 60), 'typ' => $v['typ'], 'vymera' => $v['vymera'], 'stav' => $v['stav'],
             'balkon' => $txt($body['balkon'] ?? null, 10), 'predstava_ceny' => $predstava === null ? null : (int) $predstava,
             'vysledok' => $r['stav'], 'cena_od' => $r['od'], 'cena_do' => $r['do'], 'pocet' => $r['pocet'], 'veta' => $r['veta'],
-            'dom_popis' => $dom['popis'] ?? null,
+            'dom_popis' => $dom['popis'] ?? null, 'kluc' => hash('sha256', $kluc),
         ]);
     }
 
@@ -126,6 +130,13 @@ final class Api
         $id = $this->odhadId($b);
         if ($id === false) {
             return [422, ['chyby' => ['odhad_id' => 'Neznámy odhad.']]];
+        }
+        // Strop na príjemcu (NACENIME_PDF_NA_EMAIL za 24 h, predvolene 5): web sa nedá zneužiť na zasypanie cudzej schránky e-mailmi.
+        // Odpoveď je rovnaká ako pri úspechu, aby sa strop nedal zisťovať.
+        $strop = (int) $this->config->get('PDF_NA_EMAIL', '5');
+        if ($strop > 0 && $id !== null && $this->storage->pocetPdfNaEmail($email, time() - 86400) >= $strop) {
+            error_log('kontakt/pdf: denný strop na e-mail dosiahnutý, neuložené');
+            return [200, ['sprava' => 'Odhad vám pošleme na e-mail.']];
         }
         // Súhlas je nepovinný a predvolene nezaškrtnutý: uloží sa len pri výslovnom true.
         $this->storage->ulozKontakt('pdf', $email, null, ($b['suhlas'] ?? false) === true, $id);
@@ -144,7 +155,9 @@ final class Api
         }
         $id = $this->odhadId($b);
         if ($id === false) {
-            return [422, ['chyby' => ['odhad_id' => 'Neznámy odhad.']]];
+            // Žiadosť o telefonát nezahodíme (napr. stránka spred zavedenia kľúča), len ju nepripojíme k cudziemu odhadu.
+            error_log('kontakt/makler: odhad_id bez platného kľúča, uložené bez odhadu');
+            $id = null;
         }
         $meno = Validator::meno($b['meno'] ?? null);
         if ($meno === false) {
@@ -174,14 +187,15 @@ final class Api
         return isset($b['web']) && $b['web'] !== '';
     }
 
-    /** @param array<string, mixed> $b @return int|null|false null = nezadané, false = neexistuje */
+    /** @param array<string, mixed> $b @return int|null|false null = nezadané, false = neexistuje alebo nesedí odhad_kluc */
     private function odhadId(array $b): int|null|false
     {
         if (!isset($b['odhad_id'])) {
             return null;
         }
         $id = is_int($b['odhad_id']) ? $b['odhad_id'] : null;
-        return $id !== null && $this->storage->odhadExistuje($id) ? $id : false;
+        $kluc = is_string($b['odhad_kluc'] ?? null) ? $b['odhad_kluc'] : '';
+        return $id !== null && $this->storage->odhadSKlucom($id, $kluc) ? $id : false;
     }
 
     /** Query parameter ako reťazec; polia (`?q[]=x`) a iné typy sa berú ako prázdne. @param array<string, mixed> $query */
