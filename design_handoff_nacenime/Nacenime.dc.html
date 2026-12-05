@@ -869,7 +869,7 @@ class Component extends DCLogic {
     if (this.demo || !town) return true;
     try { const r = await this.api('obec?obec=' + encodeURIComponent(town)); return r.ok && r.data ? !!r.data.v_regione : true; } catch (err) { return true; }
   };
-  state = { mestaFoto: typeof IntersectionObserver === 'undefined', faqIdx: 0, faqHold: false, callName: '', odhadChyba: '', zaloha: false, odhadId: null, busy: false, obec: '', obecError: false, odhad: null, odhadState: 'loading', townOut: false, notifyEmail: '', notifyMsg: '', web: '', sugg: [], picked: null, street: '', town: '', from: 'Potvrdenie adresy', city: 0, screen: new URLSearchParams(location.search).get('screen') || this.props.startScreen || 'Úvod', step: 0, answers: {}, address: '', price: '', area: '', areaError: false, dom: { p: {}, vlast: '', pozemok: '', stavby: [], bazen: '', ine: '' }, domPart: 0, domError: '', email: '', consent: false, phone: '', pdfMsg: '', callMsg: '' };
+  state = { mestaFoto: typeof IntersectionObserver === 'undefined', faqIdx: 0, faqHold: false, callName: '', odhadChyba: '', zaloha: false, odhadId: null, odhadKluc: null, busy: false, obec: '', obecError: false, odhad: null, odhadState: 'loading', townOut: false, notifyEmail: '', notifyMsg: '', web: '', sugg: [], picked: null, street: '', town: '', from: 'Potvrdenie adresy', city: 0, screen: new URLSearchParams(location.search).get('screen') || this.props.startScreen || 'Úvod', step: 0, answers: {}, address: '', price: '', area: '', areaError: false, dom: { p: {}, vlast: '', pozemok: '', stavby: [], bazen: '', ine: '' }, domPart: 0, domError: '', email: '', consent: false, phone: '', pdfMsg: '', callMsg: '' };
   componentDidUpdate(prev) {
     const faqKluc = this.state.faqIdx + '|' + this.state.faqHold + '|' + this.state.screen;
     if (faqKluc !== this.faqKluc) { this.faqKluc = faqKluc; this.faqPlan(); this.faqVideo(); }
@@ -936,7 +936,7 @@ class Component extends DCLogic {
     const s = this.state, a = s.answers, id = this.rid = (this.rid || 0) + 1;
     const obec = (s.picked && s.picked.town) || s.town.trim() || String(a[6] || '').trim() || 'Ružomberok';
     const typ = a[1] || 'Byt', pozemok = typ === 'Pozemok', vymera = String(a[2] || 66).replace(',', '.');
-    this.setState({ odhad: null, odhadState: 'loading', odhadId: null });
+    this.setState({ odhad: null, odhadState: 'loading', odhadId: null, odhadKluc: null });
     if (this.demo) {
       const d = { stav: 'ok', od: 142000, do: 158000, pocet: 24, veta: 'Podľa 24 podobných predajov v okolí.', poznamka: 'Vyššiu cenu dosahujú byty po rekonštrukcii a s dobrou prípravou predaja.', makler: this.props.maklerName || '[MENO MAKLÉRA]' };
       return setTimeout(() => id === this.rid && this.setState({ odhad: d, odhadState: 'ok' }), 400);
@@ -958,7 +958,7 @@ class Component extends DCLogic {
       if (!r.ok || !d || !d.stav) return this.setState({ odhadState: 'error', odhadChyba: this.textChyby(r) });
       if (d.stav === 'mimo regiónu') { this.udalost('mimo_regionu', { typ }); return this.go({ screen: 'Mimo regiónu', notifyEmail: '', notifyMsg: '' }); }
       this.udalost('odhad', { typ, vysledok: d.stav });
-      this.setState({ odhad: d, odhadState: 'ok', odhadId: d.odhad_id || null });
+      this.setState({ odhad: d, odhadState: 'ok', odhadId: d.odhad_id || null, odhadKluc: d.odhad_kluc || null });
     } catch (err) { if (id === this.rid) this.setState({ odhadState: 'error', odhadChyba: this.TEXT_SIET }); }
   };
   // Kontaktné formuláre: server vráti hotový text (200) alebo vetu pod pole (422).
@@ -1107,8 +1107,8 @@ class Component extends DCLogic {
       showResult: () => { this.go({ screen: 'Výsledok' }); this.runOdhad(); },
       editData: e => { e.preventDefault(); this.go({ screen: 'Kalkulačka', step: 0 }); },
       summary: (s.address.trim() || obecVal).replace(/\.$/, '') + '. ' + (s.answers[1] || 'Byt') + ' ' + (s.answers[2] || 66) + ' m²',
-      sendPdf: e => { e.preventDefault(); this.poslat('pdf', { email: s.email.trim(), odhad_id: s.odhadId, ...(s.consent ? { suhlas: true } : {}) }, 'email', 'pdfMsg', /^\S+@\S+\.\S+$/.test(s.email.trim()) ? '' : 'Zadajte e-mail.', 'Odhad vám pošleme na e-mail.'); },
-      requestCall: e => { e.preventDefault(); this.poslat('makler', { telefon: s.phone.trim(), odhad_id: s.odhadId, ...(s.callName.trim() ? { meno: s.callName.trim() } : {}) }, 'telefon', 'callMsg', s.phone.replace(/\D/g, '').length >= 9 ? '' : 'Zadajte telefónne číslo.', 'Ďakujeme, ozveme sa vám.'); }
+      sendPdf: e => { e.preventDefault(); this.poslat('pdf', { email: s.email.trim(), odhad_id: s.odhadId, odhad_kluc: s.odhadKluc, ...(s.consent ? { suhlas: true } : {}) }, 'email', 'pdfMsg', /^\S+@\S+\.\S+$/.test(s.email.trim()) ? '' : 'Zadajte e-mail.', 'Odhad vám pošleme na e-mail.'); },
+      requestCall: e => { e.preventDefault(); this.poslat('makler', { telefon: s.phone.trim(), odhad_id: s.odhadId, odhad_kluc: s.odhadKluc, ...(s.callName.trim() ? { meno: s.callName.trim() } : {}) }, 'telefon', 'callMsg', s.phone.replace(/\D/g, '').length >= 9 ? '' : 'Zadajte telefónne číslo.', 'Ďakujeme, ozveme sa vám.'); }
     };
   }
 }

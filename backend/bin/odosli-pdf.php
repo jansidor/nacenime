@@ -9,8 +9,16 @@ use Nacenime\{Cesty, Config, Crm, CrmStorage, Fronta, OdosielacPdf, OverenieNapo
 $root = dirname(__DIR__);
 $config = Config::nacitaj(Cesty::envSubor($root));
 $posta = new Posta($config);
-$storage = new Storage(Cesty::dbCesta($config, $root));
+$dbCesta = Cesty::dbCesta($config, $root);
+$storage = new Storage($dbCesta);
 $storage->nastavStav('cron_posledny', (string) time()); // pre monitoring /api/health/fronta
+// Len jeden beh naraz: ak predošlý beh ešte posiela (pomalé SMTP), súbežný by vybral tie isté PDF a klient by dostal e-mail dvakrát.
+// Zámok uvoľní systém aj pri páde procesu. Zaseknutý beh odhalí /api/health/fronta („fronta stojí“).
+$zamok = fopen(dirname($dbCesta) . '/odosli-pdf.lock', 'c');
+if ($zamok === false || !flock($zamok, LOCK_EX | LOCK_NB)) {
+    echo "Predošlý beh ešte beží, tento sa preskakuje.\n";
+    exit(0);
+}
 // Jednorazové zlúčenie databáz, ak je v shared spúšťač zlucit.txt (nahraný cez FTP, bez SSH). Pred odosielaním,
 // aby prenesené leady a PDF odišli hneď v tomto behu. Pozri src/Zlucenie.php.
 if (($shared = Cesty::zdielany($root)) !== null) {

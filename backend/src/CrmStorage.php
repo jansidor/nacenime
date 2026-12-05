@@ -130,6 +130,12 @@ SQL);
         $this->pdo->prepare('DELETE FROM crm_relacie WHERE pouzivatel_id = ?')->execute([$pouzivatelId]);
     }
 
+    /** Zruší ostatné nepoužité odkazy na nastavenie hesla (po nastavení hesla už nemajú platiť). */
+    public function zrusOdkazyUzivatela(int $pouzivatelId): void
+    {
+        $this->pdo->prepare('DELETE FROM crm_odkazy WHERE pouzivatel_id = ?')->execute([$pouzivatelId]);
+    }
+
     public function zrusRelaciu(string $token): void
     {
         $this->pdo->prepare('DELETE FROM crm_relacie WHERE token = ?')->execute([hash('sha256', $token)]);

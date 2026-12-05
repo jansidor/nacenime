@@ -19,11 +19,11 @@ $h = fn(string $m, string $p, array $b = [], string $t = '') => $crm->handle($m,
 $token = fn(string $telo) => preg_match('/#heslo=([A-Za-z0-9_-]+)/', $telo, $m) ? $m[1] : '';
 
 // leady z kalkulačky
-$o1 = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']])[1]['odhad_id'];
-$o2 = $api->handle('POST', '/api/odhad', ['typ' => 'Dom', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 120])[1]['odhad_id'];
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 111 222', 'odhad_id' => $o1]);
-$api->handle('POST', '/api/kontakt/pdf', ['email' => 'so@suhlasom.sk', 'suhlas' => true, 'odhad_id' => $o2]);
-$api->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@suhlasu.sk', 'odhad_id' => $o2]);
+$o1 = ($o1R = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']]))[1]['odhad_id'];
+$o2 = ($o2R = $api->handle('POST', '/api/odhad', ['typ' => 'Dom', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 120]))[1]['odhad_id'];
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 111 222', 'odhad_id' => $o1, 'odhad_kluc' => $o1R[1]['odhad_kluc']]);
+$api->handle('POST', '/api/kontakt/pdf', ['email' => 'so@suhlasom.sk', 'suhlas' => true, 'odhad_id' => $o2, 'odhad_kluc' => $o2R[1]['odhad_kluc']]);
+$api->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@suhlasu.sk', 'odhad_id' => $o2, 'odhad_kluc' => $o2R[1]['odhad_kluc']]);
 
 // prihlásenie a prvý správca
 $check('bez prihlásenia 401', 401, $h('GET', '/api/crm/data')[0]);
@@ -124,6 +124,12 @@ $h('POST', '/api/crm/odkaz', ['email' => 'jan@najby.sk']);
 $r = $h('POST', '/api/crm/heslo', ['token' => $token($posta[0]['telo'] ?? ''), 'heslo' => 'uplne-nove-heslo-1']);
 $check('nové heslo: stará relácia neplatí, nová áno', [200, 401, 200], [$r[0], $h('GET', '/api/crm/data', [], $adm)[0], $h('GET', '/api/crm/data', [], $r[2][0])[0]]);
 $adm = $r[2][0];
+$posta = [];
+$h('POST', '/api/crm/odkaz', ['email' => 'jan@najby.sk']);
+$h('POST', '/api/crm/odkaz', ['email' => 'jan@najby.sk']);
+$h('POST', '/api/crm/heslo', ['token' => $token($posta[1]['telo'] ?? ''), 'heslo' => 'este-novsie-heslo-2']);
+$check('po nastavení hesla starší odkaz z e-mailu neplatí', 422, $h('POST', '/api/crm/heslo', ['token' => $token($posta[0]['telo'] ?? ''), 'heslo' => 'utocnikove-heslo-3'])[0]);
+$adm = $h('POST', '/api/crm/prihlasenie', ['email' => 'jan@najby.sk', 'heslo' => 'este-novsie-heslo-2'])[2][0];
 
 // GDPR zmazanie kontaktu (bin/gdpr.php zmaz) zmaže aj CRM záznamy: meno, poznámky, históriu
 $kid = (int) preg_replace('/\D/', '', $pdf['id']);
@@ -142,8 +148,8 @@ $check('6. pokus na ten istý účet za minútu: 429', [422, 422, 422, 422, 422,
 $check('iný účet limit nezdieľa', 422, $h('POST', '/api/crm/prihlasenie', ['email' => 'iny@ucet.sk', 'heslo' => 'zle-heslo-123456'])[0]);
 
 // meno z kalkulačky v CRM a jeho vymazanie
-$om = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60])[1]['odhad_id'];
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 999 000', 'meno' => 'Peter Malý', 'odhad_id' => $om]);
+$om = ($omR = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Pôvodný', 'vymera' => 60]))[1]['odhad_id'];
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 999 000', 'meno' => 'Peter Malý', 'odhad_id' => $om, 'odhad_kluc' => $omR[1]['odhad_kluc']]);
 $posta = []; $h('POST', '/api/crm/odkaz', ['email' => 'jan@najby.sk']); $adm2 = $h('POST', '/api/crm/heslo', ['token' => $token($posta[0]['telo'] ?? ''), 'heslo' => 'este-ine-heslo-99'])[2][0];
 $lm = array_values(array_filter($h('GET', '/api/crm/data', [], $adm2)[1]['leads'], fn($l) => $l['telefon'] === '0905 999 000'))[0] ?? null;
 $check('CRM: meno z kalkulačky na karte aj v detaile', ['Peter Malý', 'Peter Malý'], [$lm['meno'] ?? null, $lm['menoKlienta'] ?? null]);

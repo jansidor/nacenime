@@ -17,9 +17,9 @@ Ukážkový režim: adresa s `?screen=…` (napr. na stránke Prehľad) beží b
 | Odpoveď `zaloha: true` (Google nefunguje) | zobraziť polia „Ulica a číslo“ a „Obec“, obec overiť `GET /api/obec?obec=…` po opustení poľa |
 | Potvrdenie adresy | údaje z detailu (`ulica`, `psc`, `obec`, `lat`, `lng`); `v_regione: false` = veta „Zatiaľ oceňujeme len Liptov, Turiec a Oravu.“ a po potvrdení obrazovka Mimo regiónu |
 | Posun špendlíka | mapa je hotový modul `design_handoff_nacenime/mapa/` (Leaflet + OpenStreetMap, zadarmo), `naZmenu` dá nové `lat`/`lng`, pošlú sa v `adresa` pri odhade |
-| Kalkulačka, „Zobraziť odhad“ | `POST /api/odhad`, uloží si `odhad_id` |
-| Výsledok: Odhad v PDF | `POST /api/kontakt/pdf` s `email`, `suhlas`, `odhad_id` |
-| Výsledok: Cena od makléra | `POST /api/kontakt/makler` s `telefon`, nepovinné `meno`, `odhad_id` |
+| Kalkulačka, „Zobraziť odhad“ | `POST /api/odhad`, uloží si `odhad_id` a `odhad_kluc` |
+| Výsledok: Odhad v PDF | `POST /api/kontakt/pdf` s `email`, `suhlas`, `odhad_id`, `odhad_kluc` |
+| Výsledok: Cena od makléra | `POST /api/kontakt/makler` s `telefon`, nepovinné `meno`, `odhad_id`, `odhad_kluc` |
 | Mimo regiónu | `POST /api/kontakt/mimo-regionu` s `email` |
 
 ## Session token pre Google

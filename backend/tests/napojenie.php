@@ -112,12 +112,12 @@ $check('skúšobný lead má rovnaké polia ako skutočný (Oznamovac::data)', a
 $odhad = Odhad::zo_suboru(__DIR__ . '/../../design_handoff_nacenime/data/nacenime-cennik.json');
 $st = new Storage("$tmp/n.sqlite");
 $api = new Api($odhad, new Config([]), $st);
-$o1 = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'dovod' => 'Predaj', 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']])[1]['odhad_id'];
-$check('tok: žiadosť o telefonát prijatá', 200, $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $o1])[0]);
-$o2 = $api->handle('POST', '/api/odhad', ['typ' => 'Dom', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 120])[1]['odhad_id'];
-$check('tok: PDF so súhlasom prijaté', 200, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'peter@example.sk', 'suhlas' => true, 'odhad_id' => $o2])[0]);
-$o3 = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 50])[1]['odhad_id'];
-$check('tok: PDF bez súhlasu prijaté', 200, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@example.sk', 'suhlas' => false, 'odhad_id' => $o3])[0]);
+$o1 = ($o1R = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'dovod' => 'Predaj', 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']]))[1]['odhad_id'];
+$check('tok: žiadosť o telefonát prijatá', 200, $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $o1, 'odhad_kluc' => $o1R[1]['odhad_kluc']])[0]);
+$o2 = ($o2R = $api->handle('POST', '/api/odhad', ['typ' => 'Dom', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 120]))[1]['odhad_id'];
+$check('tok: PDF so súhlasom prijaté', 200, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'peter@example.sk', 'suhlas' => true, 'odhad_id' => $o2, 'odhad_kluc' => $o2R[1]['odhad_kluc']])[0]);
+$o3 = ($o3R = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 50]))[1]['odhad_id'];
+$check('tok: PDF bez súhlasu prijaté', 200, $api->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@example.sk', 'suhlas' => false, 'odhad_id' => $o3, 'odhad_kluc' => $o3R[1]['odhad_kluc']])[0]);
 $maily = [];
 $wh = Oznamovac::webhook($base, $tajomstvo);
 $r = (new Oznamovac($st, function (string $komu, string $p) use (&$maily) { $maily[] = $p; }, ['makler@nacenime.sk'], $wh))->spusti();
@@ -138,8 +138,8 @@ $pdf = new Pdf('+421 900 000 000', 'info@nacenime.sk');
 $zlyhaj = function () { throw new \RuntimeException('SMTP Error: The following recipients failed: peter@example.sk'); };
 for ($i = 0; $i < 6; $i++) { (new OdosielacPdf($st, $pdf, $zlyhaj))->spusti(); }
 $whZle = Oznamovac::webhook("http://127.0.0.1:$port/api/inbound/nacenime/ine-tajomstvo/", $tajomstvo);
-$o4 = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 70])[1]['odhad_id'];
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 222 333', 'odhad_id' => $o4]);
+$o4 = ($o4R = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 70]))[1]['odhad_id'];
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 222 333', 'odhad_id' => $o4, 'odhad_kluc' => $o4R[1]['odhad_kluc']]);
 for ($i = 0; $i < 6; $i++) { (new Oznamovac($st, fn() => null, [], $whZle))->spusti(); }
 $f = $st->fronta(true);
 $check('vzdané: 2 PDF a 1 oznámenie', [2, 1], [$f['vzdane'], $f['vzdane_oznamenia']]);

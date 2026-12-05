@@ -143,6 +143,7 @@ components:
         poznamka: { type: string, description: Len pri stav=ok. Veta pod stupnicou. }
         makler: { type: string }
         odhad_id: { type: integer, description: Chýba pri stav=mimo regiónu. Posiela sa do /api/kontakt/*. }
+        odhad_kluc: { type: string, description: 'Tajný kľúč odhadu (32 hex znakov). Posiela sa spolu s odhad_id do /api/kontakt/*; bez neho sa kontakt k odhadu nepripojí.' }
     Navrhy:
       type: object
       properties:
@@ -175,6 +176,7 @@ components:
         email: { type: string, format: email }
         suhlas: { type: boolean, description: Posielať len true pri zaškrtnutí. Predvolene nezaškrtnuté. }
         odhad_id: { type: integer }
+        odhad_kluc: { type: string, description: 'Povinný s odhad_id. Zlý alebo chýbajúci kľúč = 422 (Neznámy odhad).' }
         web: { type: string, description: Honeypot. Skryté pole, musí zostať prázdne. }
     KontaktMakler:
       type: object
@@ -183,6 +185,7 @@ components:
         telefon: { type: string, description: Aspoň 9 číslic. }
         meno: { type: string, maxLength: 80, description: Nepovinné. Prázdne sa neuloží. }
         odhad_id: { type: integer }
+        odhad_kluc: { type: string, description: 'S odhad_id. Zlý alebo chýbajúci kľúč: žiadosť sa uloží bez odhadu.' }
         web: { type: string }
     KontaktMimo:
       type: object

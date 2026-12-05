@@ -65,6 +65,7 @@ CREATE INDEX IF NOT EXISTS odhady_vytvorene ON odhady (vytvorene);
 SQL);
         $this->doplnStlpec('odhady', 'veta', 'TEXT');
         $this->doplnStlpec('odhady', 'dom_popis', 'TEXT'); // podlažia, pozemok a stavby pri dome
+        $this->doplnStlpec('odhady', 'kluc', 'TEXT'); // SHA-256 tajného kľúča odhadu: kontakt k odhadu môže pripojiť len ten, kto ho vypočítal
         $this->doplnStlpec('kontakty', 'meno', 'TEXT'); // nepovinné meno pri žiadosti o telefonát
         $this->doplnStlpec('kontakty', 'pokusy', 'INTEGER NOT NULL DEFAULT 0');
         if ($this->doplnStlpec('kontakty', 'oznamene', 'INTEGER NOT NULL DEFAULT 0')) {
@@ -105,9 +106,9 @@ SQL);
     /** @param array<string, mixed> $d */
     public function ulozOdhad(array $d): int
     {
-        $s = $this->pdo->prepare('INSERT INTO odhady (vytvorene, adresa, psc, obec, lat, lng, bez_adresy, zo_zalohy, dovod, typ, vymera, stav, balkon, predstava_ceny, vysledok, cena_od, cena_do, pocet, veta, dom_popis)
-            VALUES (:vytvorene, :adresa, :psc, :obec, :lat, :lng, :bez_adresy, :zo_zalohy, :dovod, :typ, :vymera, :stav, :balkon, :predstava_ceny, :vysledok, :cena_od, :cena_do, :pocet, :veta, :dom_popis)');
-        $s->execute($d + ['vytvorene' => gmdate('c')]);
+        $s = $this->pdo->prepare('INSERT INTO odhady (vytvorene, adresa, psc, obec, lat, lng, bez_adresy, zo_zalohy, dovod, typ, vymera, stav, balkon, predstava_ceny, vysledok, cena_od, cena_do, pocet, veta, dom_popis, kluc)
+            VALUES (:vytvorene, :adresa, :psc, :obec, :lat, :lng, :bez_adresy, :zo_zalohy, :dovod, :typ, :vymera, :stav, :balkon, :predstava_ceny, :vysledok, :cena_od, :cena_do, :pocet, :veta, :dom_popis, :kluc)');
+        $s->execute($d + ['vytvorene' => gmdate('c'), 'dom_popis' => null, 'kluc' => null]);
         return (int) $this->pdo->lastInsertId();
     }
 
@@ -264,6 +265,26 @@ SQL);
         $s = $this->pdo->prepare('SELECT 1 FROM odhady WHERE id = ?');
         $s->execute([$id]);
         return (bool) $s->fetchColumn();
+    }
+
+    /** Počet žiadostí o PDF na e-mail (bez ohľadu na veľkosť písmen) od daného času. */
+    public function pocetPdfNaEmail(string $email, int $odCasu): int
+    {
+        $s = $this->pdo->prepare("SELECT COUNT(*) FROM kontakty WHERE druh = 'pdf' AND lower(email) = lower(?) AND vytvorene >= ?");
+        $s->execute([$email, gmdate('c', $odCasu)]);
+        return (int) $s->fetchColumn();
+    }
+
+    /** Odhad existuje a kľúč sedí (porovnanie v konštantnom čase). Odhady bez kľúča (spred zavedenia) neprejdú. */
+    public function odhadSKlucom(int $id, string $kluc): bool
+    {
+        if ($kluc === '' || strlen($kluc) > 100) {
+            return false;
+        }
+        $s = $this->pdo->prepare('SELECT kluc FROM odhady WHERE id = ?');
+        $s->execute([$id]);
+        $h = $s->fetchColumn();
+        return is_string($h) && hash_equals($h, hash('sha256', $kluc));
     }
 
     /**

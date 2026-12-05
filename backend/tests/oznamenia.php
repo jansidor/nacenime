@@ -12,11 +12,11 @@ $check = function (string $n, mixed $ocak, mixed $skut) use (&$fail): void {
 $odhad = Odhad::zo_suboru(__DIR__ . '/../../design_handoff_nacenime/data/nacenime-cennik.json');
 $st = new Storage(':memory:');
 $api = new Api($odhad, new Config([]), $st);
-$id = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'dovod' => 'Predaj', 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']])[1]['odhad_id'];
+$id = ($idR = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'dovod' => 'Predaj', 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']]))[1]['odhad_id'];
 
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $id]);
-$api->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@suhlasu.sk', 'odhad_id' => $id]);
-$api->handle('POST', '/api/kontakt/pdf', ['email' => 'so@suhlasom.sk', 'suhlas' => true, 'odhad_id' => $id]);
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $id, 'odhad_kluc' => $idR[1]['odhad_kluc']]);
+$api->handle('POST', '/api/kontakt/pdf', ['email' => 'bez@suhlasu.sk', 'odhad_id' => $id, 'odhad_kluc' => $idR[1]['odhad_kluc']]);
+$api->handle('POST', '/api/kontakt/pdf', ['email' => 'so@suhlasom.sk', 'suhlas' => true, 'odhad_id' => $id, 'odhad_kluc' => $idR[1]['odhad_kluc']]);
 $api->handle('POST', '/api/kontakt/mimo-regionu', ['email' => 'mimo@regionu.sk']);
 
 $poslane = [];
@@ -43,7 +43,7 @@ $check('webhook dostal oba leady', [['telefonat', '0905 123 456', null], ['pdf_s
 $check('webhook má čísla ako čísla', [66.0, 131000], [$webhook[0]['vymera'], $webhook[0]['cena_od']]);
 $check('druhý beh nič neposiela', ['oznamene' => 0, 'zlyhalo' => 0], (new Oznamovac($st, $posli, ['jan@x.sk']))->spusti());
 
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 000 111', 'odhad_id' => $id]);
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 000 111', 'odhad_id' => $id, 'odhad_kluc' => $idR[1]['odhad_kluc']]);
 $zle = fn() => throw new RuntimeException('SMTP padlo');
 $vysledky = [];
 for ($i = 0; $i < 5; $i++) { $vysledky[] = (new Oznamovac($st, $zle, ['jan@x.sk'], null, 3))->spusti()['zlyhalo']; }

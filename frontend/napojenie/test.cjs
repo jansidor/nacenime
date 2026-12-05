@@ -83,6 +83,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const k = dbRows('select druh,email,telefon,suhlas,odhad_id from kontakty order by id');
     ok('meno z formulára sa uloží k telefonátu', dbRows("select meno from kontakty where druh='makler'")[0].meno === 'Jana Nováková');
     ok('kontakty sa uložili s odhad_id a súhlasom', k.length === 2 && k[0].druh === 'pdf' && k[0].email === 'jano@example.sk' && k[0].suhlas === 1 && k[0].odhad_id && k[1].druh === 'makler' && k[1].telefon, k);
+    ok('kontakty posielajú kľúč odhadu', st.req.filter((r) => /kontakt\/(pdf|makler)/.test(r.url) && JSON.parse(r.telo).odhad_id).every((r) => /^[0-9a-f]{32}$/.test(JSON.parse(r.telo).odhad_kluc || '')));
     const hp = st.req.filter((r) => /kontakt/.test(r.url)).every((r) => JSON.parse(r.telo).web === '');
     ok('honeypot sa posiela prázdny', hp);
     ok('honeypot je skrytý pred čítačkou', await page.locator('input[name=web]').first().getAttribute('aria-hidden') === 'true' && await page.locator('input[name=web]').first().getAttribute('tabindex') === '-1');

@@ -27,8 +27,8 @@ $crm->nastavHeslo($crm->vytvorPouzivatela('Mária Šimková', 'maria@test.sk', '
 foreach ([['Byt', 'Ružomberok', '0905 111 222', null, 'Jana Nováková'], ['Dom', 'Martin', null, 'klient@example.sk', null], ['Pozemok', 'Dolný Kubín', '0911 555 666', null, null]] as [$t, $o, $tel, $em, $meno]) {
   $b = ['typ' => $t, 'obec' => $o, 'vymera' => $t === 'Pozemok' ? 800 : 72, 'adresa' => ['ulica' => 'Hlavná 1', 'psc' => '034 01']];
   if ($t !== 'Pozemok') $b['stav'] = 'Pôvodný';
-  $id = $api->handle('POST', '/api/odhad', $b)[1]['odhad_id'];
-  $tel ? $api->handle('POST', '/api/kontakt/makler', ['telefon' => $tel, 'meno' => $meno, 'odhad_id' => $id]) : $api->handle('POST', '/api/kontakt/pdf', ['email' => $em, 'suhlas' => true, 'odhad_id' => $id]);
+  $r = $api->handle('POST', '/api/odhad', $b)[1]; $id = $r['odhad_id']; $kl = $r['odhad_kluc'];
+  $tel ? $api->handle('POST', '/api/kontakt/makler', ['telefon' => $tel, 'meno' => $meno, 'odhad_id' => $id, 'odhad_kluc' => $kl]) : $api->handle('POST', '/api/kontakt/pdf', ['email' => $em, 'suhlas' => true, 'odhad_id' => $id, 'odhad_kluc' => $kl]);
 }
 `);
 execFileSync('php', [path.join(tmp, 'seed.php'), db, HESLO], { env: { PATH: process.env.PATH, NACENIME_RATE_LIMIT: '0' } });

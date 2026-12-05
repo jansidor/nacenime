@@ -110,8 +110,8 @@ $check('podpis sa posiela len s tajomstvom', [true, true, false, false], array_c
 $odhad = Odhad::zo_suboru(__DIR__ . '/../../design_handoff_nacenime/data/nacenime-cennik.json');
 $st = new Storage(':memory:');
 $api = new Api($odhad, new Config([]), $st);
-$odhadId = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'dovod' => 'Predaj', 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']])[1]['odhad_id'];
-$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $odhadId]);
+$odhadId = ($odhadIdR = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66, 'dovod' => 'Predaj', 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']]))[1]['odhad_id'];
+$api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $odhadId, 'odhad_kluc' => $odhadIdR[1]['odhad_kluc']]);
 @unlink("$tmp/prijate.log");
 $posli = fn() => null;
 $r1 = (new Oznamovac($st, $posli, [], Oznamovac::webhook("$url/zlyhaj", $tajomstvo)))->spusti();
