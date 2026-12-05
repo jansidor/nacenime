@@ -26,7 +26,7 @@ final class OdosielacPdf
                 $r['odoslane']++;
             } catch (\Throwable $e) {
                 error_log('PDF e-mail #' . $k['id'] . ': ' . $e->getMessage());
-                $this->storage->pokusZlyhal((int) $k['id']);
+                $this->storage->pokusZlyhal((int) $k['id'], $e->getMessage());
                 $r['zlyhalo']++;
             }
         }

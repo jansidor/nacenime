@@ -38,7 +38,7 @@ final class Oznamovac
                 $r['oznamene']++;
             } catch (\Throwable $e) {
                 error_log('Oznámenie leadu #' . $l['id'] . ': ' . $e->getMessage());
-                $this->storage->oznamenieZlyhalo((int) $l['id']);
+                $this->storage->oznamenieZlyhalo((int) $l['id'], $e->getMessage());
                 $r['zlyhalo']++;
             }
         }

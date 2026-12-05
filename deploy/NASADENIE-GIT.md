@@ -47,4 +47,15 @@ Nasadzovaný strom obsahuje priečinok `crm/` (stránka CRM, `api.php`, vlastný
 ## Monitoring (napr. UptimeRobot, zadarmo)
 Dva monitory typu HTTP(s), interval 5 minút, upozornenie e-mailom:
 1. `https://nacenime.sk/api/health`: web a databáza bežia (`200`).
-2. `https://nacenime.sk/api/health/fronta`: beží cron `odosli-pdf.php` a PDF ani oznámenia o leadoch nečakajú dlhšie ako 15 minút. `503` s `"stav": "cron nebeží"` znamená, že cron nie je nastavený alebo padá; `"fronta stojí"`, že cron beží, ale e-maily neodchádzajú (napr. zlé SMTP). Odpoveď obsahuje len počty a minúty, žiadne osobné údaje. `vzdane_pdf` = PDF, ktoré po 5 pokusoch neodišli.
+2. `https://nacenime.sk/api/health/fronta`: beží cron `odosli-pdf.php` a PDF ani oznámenia o leadoch nečakajú dlhšie ako 15 minút. `503` s `"stav": "cron nebeží"` znamená, že cron nie je nastavený alebo padá; `"fronta stojí"`, že cron beží, ale e-maily neodchádzajú (napr. zlé SMTP). Odpoveď obsahuje len počty a minúty, žiadne osobné údaje. `vzdane_pdf` = PDF, ktoré po 5 pokusoch neodišli. `vzdane_oznamenia` = leady, o ktorých sa po 5 pokusoch nedozvedel maklér ani CRM (e-mail, webhook).
+
+### Vzdané položky (bez SSH)
+Do `shared/` nahrajte cez FTP súbor `fronta.txt` s riadkom `zoznam`. Cron do minúty zapíše do `shared/fronta.log` zoznam vzdaných
+položiek s dôvodom (e-mail a telefón skrátené). Vrátiť položku do fronty: `fronta.txt` s riadkom `znova <id>` (cron ju skúsi znova,
+výsledok overíte ďalším `zoznam`). So SSH: `php backend/bin/fronta.php [znova <id>]`. Dôvod zlyhania sa ukladá od 5. 12. 2026.
+
+### Overenie napojenia na CRM rozia (bez SSH)
+`shared/overit-napojenie.txt` (prázdny): cron do minúty zapíše do `shared/overit-napojenie.log`, či je nastavená adresa webhooku
+(s lomkou na konci), tajomstvo, či je CRM dostupné a či sa tajomstvá na oboch stranách zhodujú. Do CRM sa nič neuloží.
+Riadok `testovaci-lead` navyše pošle skúšobný lead „TEST nacenime – zmazať“ (v CRM ho po kontrole zmažte; databázy nacenime sa nedotkne).
+So SSH: `php backend/bin/over-napojenie.php [--testovaci-lead]`. Podrobnosti: `docs/WEBHOOK.md`.

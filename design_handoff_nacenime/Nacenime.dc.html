@@ -797,8 +797,8 @@ class Component extends DCLogic {
   ];
   FAQS = [{ id: "kontakt", q: "Musím zadať kontakt?", a: "Nie. E-mail len vtedy, ak chcete odhad v PDF." }, { id: "zdroj", q: "Z čoho cenu rátate?", a: "Z predajov vo vašom okolí." }, { id: "volanie", q: "Bude mi niekto volať?", a: "Iba ak o to požiadate." }, { id: "zavaznost", q: "Je odhad záväzný?", a: "Nie. Orientačný odhad, nie znalecký posudok." }, { id: "oblast", q: "Pre ktoré mestá to funguje?", a: "Liptov, Turiec a Orava." }, { id: "pozemok", q: "Oceňujem pozemok. Dá sa to?", a: "Áno, pokračujte bez adresy." }];
   CITIES = [
-    { name: 'Ružomberok', loc: 'v Ružomberku', reg: 'Liptov', photo: '', img: 'img/ruzomberok.jpg', ceny: { byt: 2140, bytZ: 'Predaje', bytOkres: false, bytN: 16, dom: 1140, domZ: 'Ponuky', domOkres: true, domN: 20, okres: 'Ružomberok' } },
-    { name: 'Liptovský Mikuláš', loc: 'v Liptovskom Mikuláši', reg: 'Liptov', photo: '', img: 'img/liptovsky-mikulas.jpg', ceny: { byt: 2860, bytZ: 'Ponuky', bytOkres: false, bytN: 103, dom: 2290, domZ: 'Ponuky', domOkres: false, domN: 21, okres: 'Liptovský Mikuláš' } },
+    { name: 'Ružomberok', loc: 'v Ružomberku', reg: 'Liptov', photo: '', img: 'img/ruzomberok.webp', ceny: { byt: 2140, bytZ: 'Predaje', bytOkres: false, bytN: 16, dom: 1140, domZ: 'Ponuky', domOkres: true, domN: 20, okres: 'Ružomberok' } },
+    { name: 'Liptovský Mikuláš', loc: 'v Liptovskom Mikuláši', reg: 'Liptov', photo: '', img: 'img/liptovsky-mikulas.webp', ceny: { byt: 2860, bytZ: 'Ponuky', bytOkres: false, bytN: 103, dom: 2290, domZ: 'Ponuky', domOkres: false, domN: 21, okres: 'Liptovský Mikuláš' } },
     { name: 'Martin', loc: 'v Martine', reg: 'Turiec', photo: '', img: 'img/martin.webp', ceny: { byt: 2390, bytZ: 'Ponuky', bytOkres: false, bytN: 145, dom: 2160, domZ: 'Ponuky', domOkres: false, domN: 36, okres: 'Martin' } },
     { name: 'Dolný Kubín', loc: 'v Dolnom Kubíne', reg: 'Orava', photo: '', img: 'img/dolny-kubin.webp', ceny: { byt: 2570, bytZ: 'Ponuky', bytOkres: false, bytN: 50, dom: 2570, domZ: 'Ponuky', domOkres: true, domN: 8, okres: 'Dolný Kubín' } },
     { name: 'Námestovo', loc: 'v Námestove', reg: 'Orava', photo: '', img: 'img/namestovo.webp', ceny: { byt: 2440, bytZ: 'Ponuky', bytOkres: true, bytN: 59, dom: 2570, domZ: 'Ponuky', domOkres: true, domN: 8, okres: 'Dolný Kubín' } }
@@ -869,11 +869,12 @@ class Component extends DCLogic {
     if (this.demo || !town) return true;
     try { const r = await this.api('obec?obec=' + encodeURIComponent(town)); return r.ok && r.data ? !!r.data.v_regione : true; } catch (err) { return true; }
   };
-  state = { faqIdx: 0, faqHold: false, callName: '', odhadChyba: '', zaloha: false, odhadId: null, busy: false, obec: '', obecError: false, odhad: null, odhadState: 'loading', townOut: false, notifyEmail: '', notifyMsg: '', web: '', sugg: [], picked: null, street: '', town: '', from: 'Potvrdenie adresy', city: 0, screen: new URLSearchParams(location.search).get('screen') || this.props.startScreen || 'Úvod', step: 0, answers: {}, address: '', price: '', area: '', areaError: false, dom: { p: {}, vlast: '', pozemok: '', stavby: [], bazen: '', ine: '' }, domPart: 0, domError: '', email: '', consent: false, phone: '', pdfMsg: '', callMsg: '' };
+  state = { mestaFoto: typeof IntersectionObserver === 'undefined', faqIdx: 0, faqHold: false, callName: '', odhadChyba: '', zaloha: false, odhadId: null, busy: false, obec: '', obecError: false, odhad: null, odhadState: 'loading', townOut: false, notifyEmail: '', notifyMsg: '', web: '', sugg: [], picked: null, street: '', town: '', from: 'Potvrdenie adresy', city: 0, screen: new URLSearchParams(location.search).get('screen') || this.props.startScreen || 'Úvod', step: 0, answers: {}, address: '', price: '', area: '', areaError: false, dom: { p: {}, vlast: '', pozemok: '', stavby: [], bazen: '', ine: '' }, domPart: 0, domError: '', email: '', consent: false, phone: '', pdfMsg: '', callMsg: '' };
   componentDidUpdate(prev) {
     const faqKluc = this.state.faqIdx + '|' + this.state.faqHold + '|' + this.state.screen;
     if (faqKluc !== this.faqKluc) { this.faqKluc = faqKluc; this.faqPlan(); this.faqVideo(); }
     this.synchronizujMapu();
+    this.sledujMesta();
     if (prev.startScreen !== this.props.startScreen && this.props.startScreen) this.setState({ screen: this.props.startScreen, step: 0 }, () => this.props.startScreen === 'Výsledok' && this.runOdhad());
   }
   faqPlan() {
@@ -897,8 +898,18 @@ class Component extends DCLogic {
     const spusti = () => (window.requestIdleCallback ? requestIdleCallback(() => this.faqVideo(), { timeout: 3000 }) : setTimeout(() => this.faqVideo(), 1500));
     if (document.readyState === 'complete') spusti(); else window.addEventListener('load', spusti, { once: true });
   }
-  componentDidMount() { this.faqPlan(); this.faqVideoNeskor(); document.addEventListener('visibilitychange', this.faqViditelnost); this.synchronizujMapu(); if (this.state.screen === 'Výsledok') this.runOdhad(); }
-  componentWillUnmount() { clearTimeout(this.faqCasovac); document.removeEventListener('visibilitychange', this.faqViditelnost); this.zrusMapu(); }
+  componentDidMount() { this.faqPlan(); this.faqVideoNeskor(); document.addEventListener('visibilitychange', this.faqViditelnost); this.synchronizujMapu(); this.sledujMesta(); if (this.state.screen === 'Výsledok') this.runOdhad(); }
+  componentWillUnmount() { if (this._mestaIo) this._mestaIo.disconnect(); clearTimeout(this.faqCasovac); document.removeEventListener('visibilitychange', this.faqViditelnost); this.zrusMapu(); }
+  // Fotky miest sa načítajú až keď sa sekcia Mestá priblíži k obrazovke (o 600 px skôr), dovtedy dlaždice majú len farbu pozadia.
+  sledujMesta() {
+    if (this.state.mestaFoto) return;
+    const el = document.getElementById('mesta');
+    if (!el || el === this._mestaEl) return;
+    if (this._mestaIo) this._mestaIo.disconnect();
+    this._mestaEl = el;
+    this._mestaIo = new IntersectionObserver(z => { if (z.some(x => x.isIntersecting)) { this._mestaIo.disconnect(); this._mestaIo = null; this.setState({ mestaFoto: true }); } }, { rootMargin: '600px 0px' });
+    this._mestaIo.observe(el);
+  }
   // Mapa (Leaflet + OpenStreetMap, modul mapa/) sa načíta až na obrazovke Potvrdenie adresy. React jej obsah nespravuje.
   zrusMapu() { if (this._mapa) this._mapa.zrus(); this._mapa = null; this._mapaEl = null; }
   synchronizujMapu() {
@@ -973,7 +984,7 @@ class Component extends DCLogic {
     const k = n => Math.round(n / 1000);
     const auto = this.props.autoAdvance ?? true;
     const city = this.CITIES[s.city];
-    const cities = this.CITIES.map((c, i) => ({ name: c.name, i, reg: c.reg, cls: 'nm-mesto' + (i === 0 ? ' nm-mesto-velke' : '') + (c.img ? '' : ' nm-mesto-bez'), bg: c.img ? 'url(' + c.img + ')' : 'none', open: e => { e.preventDefault(); this.go({ screen: 'Mesto', city: i }); } }));
+    const cities = this.CITIES.map((c, i) => ({ name: c.name, i, reg: c.reg, cls: 'nm-mesto' + (i === 0 ? ' nm-mesto-velke' : '') + (c.img ? '' : ' nm-mesto-bez'), bg: c.img && s.mestaFoto ? 'url(' + c.img + ')' : 'none', open: e => { e.preventDefault(); this.go({ screen: 'Mesto', city: i }); } }));
     const set = k => e => this.setState({ [k]: e.target.value });
     const down = (this.props.googleDown ?? false) || s.zaloha;
     const place = s.picked || ((this.props.outOfRegion ?? false) ? this.ADDR[4] : this.ADDR[0]);
