@@ -24,7 +24,7 @@ Smer „moderný a technický“. Ostáva písmo Archivo, `#272361`, `#11122f`, 
 - **Pohyb**: okrem fade 150 ms aj nadvihnutie kariet a tlačidla (1–3 px), rast stĺpcov grafu, otočenie „+“ vo FAQ. Pri `prefers-reduced-motion` nič.
 - **Podstránky** (`pravne.css`): tmavý pás s hlavičkou, FAQ má tmavé záhlavie s vyhľadávaním (`faq.js`), bočný zoznam skupín a rozbaľovacie otázky (`<details>`, otázka je `<h3>`); `faq.html#kotva` otvorí danú otázku.
 - **Ceny na stránkach miest** (`CITIES[].ceny`): medián ceny za m² bytu a domu z `data/nacenime-cennik.json` k 16. 11. 2026, rovnaké prahy ako kalkulačka (predaje ≥ 4, ponuky ≥ 8; obec, inak okres; Námestovo podľa okresu Dolný Kubín). Popis uvádza, či ide o predajnú alebo ponúkanú cenu a či o okres. Pri aktualizácii cenníka treba čísla prepočítať. Riadok „Naposledy predané“ je odstránený (chýbajú dáta).
-- **Fotky miest**: `img/ruzomberok.jpg`, `img/liptovsky-mikulas.jpg` (z handoffu), `img/martin.webp`, `img/dolny-kubin.webp`, `img/namestovo.webp` (Wikimedia Commons, CC BY-SA, 1600 px). Autori a licencie na `fotografie.html` (noindex), odkaz „Zdroje fotografií“ v pätičke všetkých stránok. Originály a ďalšie varianty v súkromnom repe nacenime-marketing (`fotky-miest/`).
+- **Fotky miest**: `img/ruzomberok.webp`, `img/liptovsky-mikulas.webp` (z handoffu), `img/martin.webp`, `img/dolny-kubin.webp`, `img/namestovo.webp` (Wikimedia Commons, CC BY-SA). Všetky webp, šírka 1000 px, kvalita 72 (spolu ~360 kB). Načítajú sa až pri priblížení k sekcii Mestá (IntersectionObserver, `sledujMesta`), dovtedy dlaždice majú farbu `#272361`. Autori a licencie na `fotografie.html` (noindex), odkaz „Zdroje fotografií“ v pätičke všetkých stránok. Originály a ďalšie varianty v súkromnom repe nacenime-marketing (`fotky-miest/`).
 
 ## Kalkulačka a výsledok – konverzia (18. 11. 2026, schválil majiteľ)
 - Pod každou otázkou je šedá veta `#50516a` „prečo sa pýtame / čo tým získate“ (`QS[].h`, pre cenu a obec v `hint`).
@@ -295,7 +295,7 @@ Označenie: **(P)** je v prototype, **(N)** nie je nakreslené a treba ho doplni
 - `Nacenime.dc.html` – prototyp všetkých obrazoviek
 - `Nacenime Prehlad.dc.html` – úvod, otázka a výsledok vedľa seba v šírke 360 a 1280 px (iframe-y na `Nacenime.dc.html?screen=…`)
 - `support.js` – runtime prototypu (netreba prenášať do produkcie)
-- `img/ruzomberok.jpg`, `img/liptovsky-mikulas.jpg` – fotky miest
+- `img/ruzomberok.webp`, `img/liptovsky-mikulas.webp` – fotky miest
 
 ## Výpočet odhadu
 

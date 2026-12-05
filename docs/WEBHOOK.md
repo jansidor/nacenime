@@ -67,7 +67,24 @@ Polia vytvára `Oznamovac::data()`: `zdroj`, `id`, `vytvorene`, `ziadost` (`tele
 `typ`, `vymera`, `stav`, `adresa`, `psc`, `obec`, `cena_od`, `cena_do`, `vysledok`, `dovod`, `predstava_ceny`, `dom_popis`.
 Telo obsahuje osobné údaje, preto je webhook povolený len cez `https://`.
 
+## Overenie naostro
+
+`php backend/bin/over-napojenie.php` (alebo FTP spúšťač `shared/overit-napojenie.txt`, pozri deploy/NASADENIE-GIT.md) pošle prijímaču
+dve sondy, ktoré sa nikde neuložia:
+
+| Sonda | Očakávané | Význam inej odpovede |
+|---|---|---|
+| bez podpisu | `401` | `503` CRM nemá tajomstvo alebo databázu, `308` chýba lomka na konci adresy, `404` zlá adresa |
+| podpísaná, `X-Nacenime-Event-Id: nacenime-overenie` | `400 invalid_event_id` (podpis prešiel, ID nie je lead) | `401` tajomstvá sa líšia alebo nesedia hodiny |
+
+S `--testovaci-lead` pošle aj skúšobný lead s ID od `900000000000` (mimo rozsahu skutočných leadov) a menom „TEST nacenime – zmazať“;
+očakávaná odpoveď `200 {"status":"processed"}` a ocenenie v CRM.
+
+Pozor: ID udalosti je `nacenime-lead-<id z databázy nacenime>`. Keby sa databáza nacenime vymenila za prázdnu, nové leady by dostali
+už použité ID a CRM by ich zahodilo ako duplicitu. Pri výmene databázy preto treba pokračovať v číslovaní (zlúčenie cez `bin/zluc-db.php`).
+
 ## Testy
 
+`php backend/tests/napojenie.php`: celý tok leadu do prijímača, ktorý sa správa ako rozia.sk, a overenie naostro.
 `php backend/tests/webhook.php`: jednotkové testy podpisu, diagnostika konfigurácie a doručenie na skutočný HTTP prijímač
 vrátane opakovania (rovnaké ID udalosti pri druhom pokuse).

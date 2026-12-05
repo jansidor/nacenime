@@ -37,6 +37,8 @@ jobs:
         run: php backend/tests/oznamenia.php
       - name: Podpis webhooku (HMAC)
         run: php backend/tests/webhook.php
+      - name: Napojenie na CRM rozia (lead, overenie, vzdané položky)
+        run: php backend/tests/napojenie.php
       - name: Testy prevádzky (konfigurácia, záloha)
         run: php backend/tests/prevadzka.php
       - name: Testy zostavenia cenníka

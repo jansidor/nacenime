@@ -22,7 +22,7 @@ paths:
     get:
       summary: Monitoring cronu (bin/odosli-pdf.php). 503, keď cron nebežal dlhšie ako NACENIME_FRONTA_MINUTY (15) alebo PDF či oznámenie o leade čaká dlhšie. Bez osobných údajov.
       responses:
-        '200': { description: 'OK: {stav: ok, cron_pred_minutami, cakajuce, najdlhsie_caka_minut, vzdane_pdf}' }
+        '200': { description: 'OK: {stav: ok, cron_pred_minutami, cakajuce, najdlhsie_caka_minut, vzdane_pdf, vzdane_oznamenia}' }
         '503': { description: 'stav: cron nebeží | fronta stojí | chyba' }
   /api/adresa:
     get:

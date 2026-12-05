@@ -220,7 +220,7 @@ final class Api
         }
         $cronMin = $cron === null ? null : intdiv(max(0, $teraz - (int) $cron), 60);
         $cakaMin = $f['najstarsi'] === null ? 0 : intdiv(max(0, $teraz - (int) strtotime((string) $f['najstarsi'])), 60);
-        $telo = ['cron_pred_minutami' => $cronMin, 'cakajuce' => $f['pocet'], 'najdlhsie_caka_minut' => $cakaMin, 'vzdane_pdf' => $f['vzdane']];
+        $telo = ['cron_pred_minutami' => $cronMin, 'cakajuce' => $f['pocet'], 'najdlhsie_caka_minut' => $cakaMin, 'vzdane_pdf' => $f['vzdane'], 'vzdane_oznamenia' => $f['vzdane_oznamenia']];
         if ($cronMin === null || $cronMin > $limit) {
             return [503, ['stav' => 'cron nebeží'] + $telo];
         }

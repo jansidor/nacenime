@@ -72,6 +72,8 @@ SQL);
             $this->pdo->exec('UPDATE kontakty SET oznamene = 1');
         }
         $this->doplnStlpec('kontakty', 'oznam_pokusy', 'INTEGER NOT NULL DEFAULT 0');
+        $this->doplnStlpec('kontakty', 'chyba_pdf', 'TEXT'); // posledná chyba odoslania PDF (na diagnostiku vzdaných, bin/fronta.php)
+        $this->doplnStlpec('kontakty', 'chyba_oznamenia', 'TEXT'); // posledná chyba oznámenia (e-mail maklérovi, webhook do CRM)
     }
 
     /** Spoločné spojenie pre CRM (rovnaká databáza a nastavenia). */
@@ -135,7 +137,8 @@ SQL);
 
     /**
      * Nevybavená fronta pre monitoring: PDF na odoslanie a (ak sa oznamujú) leady na oznámenie, ktoré ešte majú pokusy.
-     * @return array{pocet: int, najstarsi: ?string, vzdane: int} najstarší = čas vytvorenia (ISO 8601), vzdané = PDF, ktoré po všetkých pokusoch neodišli
+     * @return array{pocet: int, najstarsi: ?string, vzdane: int, vzdane_oznamenia: int} najstarší = čas vytvorenia (ISO 8601),
+     *   vzdané = PDF, ktoré po všetkých pokusoch neodišli, vzdané oznámenia = leady, o ktorých sa maklér ani CRM nedozvedeli
      */
     public function fronta(bool $ajOznamenia, int $maxPokusov = 5): array
     {
@@ -148,7 +151,14 @@ SQL);
         $r = $s->fetch(\PDO::FETCH_ASSOC) ?: [];
         $v = $this->pdo->prepare("SELECT COUNT(*) FROM kontakty WHERE druh = 'pdf' AND odoslane = 0 AND pokusy >= ?");
         $v->execute([$maxPokusov]);
-        return ['pocet' => (int) ($r['pocet'] ?? 0), 'najstarsi' => $r['najstarsi'] ?? null, 'vzdane' => (int) $v->fetchColumn()];
+        $vzdane = (int) $v->fetchColumn();
+        $vo = 0;
+        if ($ajOznamenia) {
+            $o = $this->pdo->prepare("SELECT COUNT(*) FROM kontakty WHERE (druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy >= ?");
+            $o->execute([$maxPokusov]);
+            $vo = (int) $o->fetchColumn();
+        }
+        return ['pocet' => (int) ($r['pocet'] ?? 0), 'najstarsi' => $r['najstarsi'] ?? null, 'vzdane' => $vzdane, 'vzdane_oznamenia' => $vo];
     }
 
     /** Kontrola dostupnosti databázy (zápis aj čítanie). */
@@ -194,9 +204,39 @@ SQL);
         $this->pdo->prepare('UPDATE kontakty SET odoslane = ? WHERE id = ?')->execute([$stav, $kontaktId]);
     }
 
-    public function pokusZlyhal(int $kontaktId): void
+    public function pokusZlyhal(int $kontaktId, string $chyba = ''): void
     {
-        $this->pdo->prepare('UPDATE kontakty SET pokusy = pokusy + 1 WHERE id = ?')->execute([$kontaktId]);
+        $this->pdo->prepare('UPDATE kontakty SET pokusy = pokusy + 1, chyba_pdf = ? WHERE id = ?')->execute([self::skrat($chyba), $kontaktId]);
+    }
+
+    /**
+     * Kontakty, pri ktorých cron to po všetkých pokusoch vzdal: PDF neodišlo alebo sa o leade nedozvedel maklér ani CRM.
+     * @return list<array<string, mixed>>
+     */
+    public function vzdane(int $maxPokusov): array
+    {
+        $s = $this->pdo->prepare("SELECT id, vytvorene, druh, email, telefon, suhlas, odoslane, pokusy, chyba_pdf, oznamene, oznam_pokusy, chyba_oznamenia FROM kontakty
+            WHERE (druh = 'pdf' AND odoslane = 0 AND pokusy >= :m)
+               OR ((druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy >= :m)
+            ORDER BY id");
+        $s->execute(['m' => $maxPokusov]);
+        return $s->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** Vráti vzdaný kontakt do fronty (najbližší beh cronu ho skúsi znova). Vráti true, ak bolo čo obnoviť. */
+    public function obnovVzdany(int $kontaktId, int $maxPokusov): bool
+    {
+        $a = $this->pdo->prepare("UPDATE kontakty SET pokusy = 0 WHERE id = ? AND druh = 'pdf' AND odoslane = 0 AND pokusy >= ?");
+        $a->execute([$kontaktId, $maxPokusov]);
+        $b = $this->pdo->prepare("UPDATE kontakty SET oznam_pokusy = 0 WHERE id = ? AND (druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy >= ?");
+        $b->execute([$kontaktId, $maxPokusov]);
+        return $a->rowCount() + $b->rowCount() > 0;
+    }
+
+    private static function skrat(string $chyba): ?string
+    {
+        $chyba = trim(preg_replace('/\s+/', ' ', $chyba) ?? '');
+        return $chyba === '' ? null : mb_substr($chyba, 0, 500);
     }
 
     /** Leady (telefonát, PDF so súhlasom), o ktorých ešte nepadlo oznámenie maklérovi. @return list<array<string, mixed>> */
@@ -214,9 +254,9 @@ SQL);
         $this->pdo->prepare('UPDATE kontakty SET oznamene = 1 WHERE id = ?')->execute([$kontaktId]);
     }
 
-    public function oznamenieZlyhalo(int $kontaktId): void
+    public function oznamenieZlyhalo(int $kontaktId, string $chyba = ''): void
     {
-        $this->pdo->prepare('UPDATE kontakty SET oznam_pokusy = oznam_pokusy + 1 WHERE id = ?')->execute([$kontaktId]);
+        $this->pdo->prepare('UPDATE kontakty SET oznam_pokusy = oznam_pokusy + 1, chyba_oznamenia = ? WHERE id = ?')->execute([self::skrat($chyba), $kontaktId]);
     }
 
     public function odhadExistuje(int $id): bool

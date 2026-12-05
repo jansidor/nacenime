@@ -294,6 +294,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.context().close();
   }
 
+  // 7. Fotky miest sa načítajú až pri posune k sekcii Mestá (lazy loading), potom majú dlaždice pozadie
+  {
+    const foto = [];
+    const { page } = await nova((pg) => pg.on('request', (r) => { if (/\/img\/(ruzomberok|liptovsky-mikulas|martin|dolny-kubin|namestovo)\./.test(r.url())) foto.push(r.url()); }));
+    await page.waitForLoadState('load'); await sleep(500);
+    ok('fotky miest sa po načítaní nesťahujú', foto.length === 0, foto);
+    await page.locator('#mesta').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => [...document.querySelectorAll('.nm-mesto')].every((a) => /url\(/.test(a.style.backgroundImage)), null, { timeout: 5000 }).catch(() => {});
+    await sleep(300);
+    ok('po posune k Mestám sa stiahne všetkých 5 fotiek', new Set(foto).size === 5, foto);
+    const bez = await page.$$eval('.nm-mesto', (els) => els.filter((a) => !/url\(/.test(a.style.backgroundImage)).length);
+    ok('všetky dlaždice miest majú fotku', bez === 0, bez);
+    await page.context().close();
+  }
+
   await browser.close();
   srv.kill(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fail ? `\n${fail} zlyhaní` : '\nvšetko prešlo');
