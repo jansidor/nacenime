@@ -99,6 +99,7 @@ final class OverenieNapojenia
     {
         return [
             'zdroj' => 'nacenime.sk', 'id' => self::TEST_ID_OD + ($teraz % 100_000_000), 'vytvorene' => gmdate('c', $teraz),
+            'odhad_id' => null,
             'ziadost' => 'telefonat', 'meno' => 'TEST nacenime – zmazať', 'telefon' => '+421 900 000 000', 'email' => null,
             'typ' => 'Byt', 'vymera' => 66, 'stav' => 'Pôvodný', 'adresa' => 'Skúšobná 1', 'psc' => '034 01', 'obec' => 'Ružomberok',
             'cena_od' => 100000, 'cena_do' => 110000, 'vysledok' => 'ok', 'dovod' => 'Len zisťujem', 'predstava_ceny' => null, 'dom_popis' => null,
