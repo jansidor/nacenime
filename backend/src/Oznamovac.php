@@ -83,6 +83,8 @@ final class Oznamovac
         $num = fn($x) => $x === null ? null : (is_numeric($x) ? $x + 0 : null);
         return [
             'zdroj' => 'nacenime.sk', 'id' => (int) $l['id'], 'vytvorene' => $l['vytvorene'],
+            // Číslo odhadu: CRM podľa neho spojí PDF a telefonát toho istého zákazníka do jedného klienta (nie je to osobný údaj ani kľúč k PDF).
+            'odhad_id' => isset($l['odhad_id']) ? (int) $l['odhad_id'] : null,
             'ziadost' => $l['druh'] === 'makler' ? 'telefonat' : 'pdf_suhlas',
             'meno' => $l['meno'] ?? null, 'telefon' => $l['telefon'], 'email' => $l['email'],
             'typ' => $l['typ'], 'vymera' => $num($l['vymera']), 'stav' => $l['stav'],

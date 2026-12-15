@@ -64,7 +64,7 @@ export function overPodpis(hlavicka: string, telo: string, tajomstvo: string, te
 ## Telo (JSON)
 
 Polia vytvára `Oznamovac::data()`: `zdroj`, `id`, `vytvorene`, `ziadost` (`telefonat` | `pdf_suhlas`), `meno`, `telefon`, `email`,
-`typ`, `vymera`, `stav`, `adresa`, `psc`, `obec`, `cena_od`, `cena_do`, `vysledok`, `dovod`, `predstava_ceny`, `dom_popis`.
+`typ`, `vymera`, `stav`, `adresa`, `psc`, `obec`, `cena_od`, `cena_do`, `vysledok`, `dovod`, `predstava_ceny`, `dom_popis`, `odhad_id`.
 Telo obsahuje osobné údaje, preto je webhook povolený len cez `https://`.
 
 ## Overenie naostro
