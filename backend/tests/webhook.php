@@ -122,4 +122,20 @@ $p = $prijate();
 $check('opakovanie: oba pokusy nesú rovnaké ID udalosti', ['nacenime-lead-1', 'nacenime-lead-1'], array_column($p, 'id'));
 $check('opakovanie: druhý pokus prešiel overením podpisu', ['/zlyhaj', '/podpisany'], array_column($p, 'cesta'));
 
+// Spájanie v CRM: PDF a telefonát k jednému odhadu nesú rovnaké odhad_id (kľúč odhadu sa nikdy neposiela), iný odhad iné.
+$st2 = new Storage(':memory:');
+$api2 = new Api($odhad, new Config([]), $st2);
+$ods = [];
+foreach ([66, 70] as $vym) {
+    $ods[] = $api2->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => $vym, 'adresa' => ['ulica' => 'Podhora 48', 'psc' => '034 01']]);
+}
+$api2->handle('POST', '/api/kontakt/pdf', ['email' => 'jana@example.sk', 'suhlas' => true, 'odhad_id' => $ods[0][1]['odhad_id'], 'odhad_kluc' => $ods[0][1]['odhad_kluc']]);
+$api2->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno' => 'Jana Nováková', 'odhad_id' => $ods[0][1]['odhad_id'], 'odhad_kluc' => $ods[0][1]['odhad_kluc']]);
+$api2->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 999 888', 'odhad_id' => $ods[1][1]['odhad_id'], 'odhad_kluc' => $ods[1][1]['odhad_kluc']]);
+$api2->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 777 666']);
+$zachytene = [];
+(new Oznamovac($st2, fn() => null, [], function (array $d) use (&$zachytene): void { $zachytene[] = $d; }))->spusti();
+$check('webhook nesie odhad_id (PDF aj telefonát k rovnakému odhadu majú to isté)', [$ods[0][1]['odhad_id'], $ods[0][1]['odhad_id'], $ods[1][1]['odhad_id'], null], array_column($zachytene, 'odhad_id'));
+$check('webhook neobsahuje kľúč odhadu', false, str_contains((string) json_encode($zachytene), 'kluc'));
+
 exit($fail > 0 ? 1 : 0);

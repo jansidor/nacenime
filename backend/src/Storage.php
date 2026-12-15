@@ -243,7 +243,7 @@ SQL);
     /** Leady (telefonát, PDF so súhlasom), o ktorých ešte nepadlo oznámenie maklérovi. @return list<array<string, mixed>> */
     public function cakajuceOznamenia(int $maxPokusov, int $limit = 20): array
     {
-        $s = $this->pdo->prepare("SELECT k.id, k.vytvorene, k.druh, k.telefon, k.email, k.meno, o.adresa, o.psc, o.obec, o.typ, o.vymera, o.stav, o.vysledok, o.cena_od, o.cena_do, o.dovod, o.predstava_ceny, o.bez_adresy, o.dom_popis
+        $s = $this->pdo->prepare("SELECT k.id, k.odhad_id, k.vytvorene, k.druh, k.telefon, k.email, k.meno, o.adresa, o.psc, o.obec, o.typ, o.vymera, o.stav, o.vysledok, o.cena_od, o.cena_do, o.dovod, o.predstava_ceny, o.bez_adresy, o.dom_popis
             FROM kontakty k LEFT JOIN odhady o ON o.id = k.odhad_id
             WHERE (k.druh = 'makler' OR (k.druh = 'pdf' AND k.suhlas = 1)) AND k.oznamene = 0 AND k.oznam_pokusy < ? ORDER BY k.id LIMIT ?");
         $s->execute([$maxPokusov, $limit]);
