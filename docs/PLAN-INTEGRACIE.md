@@ -91,7 +91,7 @@ Pravidlo pridelenia (potvrdené 21. 11.):
 | CRM aplikácia v1 (`/crm/`): prihlásenie, ocenenia (detail, vrátený klient), Nepridelené, pridelenie adminom, nábory (detail, úprava, poznámky, archív, odovzdanie), financovanie | hotové a zlúčené; **neskúšané v prehliadači proti Supabase**, nenasadené |
 | Zásady ochrany osobných údajov (I-018, I-077) | schválené 24. 11. a zverejnené na nacenime.sk aj v rozia; obchodné podmienky rozia ostávajú návrh |
 | Skúška príjmu a skutoční zamestnanci | skript `scripts/send-test-lead.mjs` a šablóna `supabase/seed/staff_template.sql` hotové |
-| **Nasadenie rozia** (doména `rozia.sk`, Vercel, premenné) | **nezačaté** (doména v DNS neexistuje); zoznam krokov `docs/ULOHY-MAJITEL.md` |
+| **Nasadenie rozia** (doména `rozia.sk`, Vercel, premenné) | **nezačaté** (doména v DNS neexistuje) |
 | Duplikát CRM NajBývania: audit, mapovanie, import, šablóny dokumentov (F2, F5, F8) | nezačaté, čaká na prístup len na čítanie |
 | Zapnutie webhooku (I-078), záloha a ostrý import (I-065, I-066) | ručne majiteľ, po nasadení a skúške |
 | Obrazovky, ktoré ešte chýbajú | pozvánky a správa členov, nastavenia (prepínač pridelenia), moja dostupnosť, knižnica a vyplnenie dokumentov |
