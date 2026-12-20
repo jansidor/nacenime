@@ -47,6 +47,8 @@ ErrorDocument 404 /404.html
     # Interné poznámky (README.md zadania, vendor, cookies, mapa) a ukážka mapy nie sú pre návštevníkov.
     RewriteRule \.md$ - [R=404,L]
     RewriteRule ^mapa/demo\.html$ - [R=404,L]
+    # Návrhový prehľad obrazoviek (Nacenime Prehlad.dc.html) je len pre vývoj, nie pre návštevníkov.
+    RewriteRule ^Nacenime\ Prehlad\.dc\.html$ - [R=404,L]
     # API
     RewriteRule ^api(/|$) api.php [L,QSA]
 </IfModule>
