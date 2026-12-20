@@ -6,6 +6,9 @@ namespace Nacenime;
 /** Ukladanie odhadov a kontaktov do SQLite (PDO, len pripravené dotazy). */
 final class Storage
 {
+    /** Lead, o ktorom sa má maklér (a CRM) dozvedieť: žiadosť o telefonát alebo PDF so súhlasom s kontaktovaním. */
+    private const LEAD = "(druh = 'makler' OR (druh = 'pdf' AND suhlas = 1))";
+
     private \PDO $pdo;
 
     public function __construct(string $cesta)
@@ -145,7 +148,7 @@ SQL);
     {
         $podm = "(druh = 'pdf' AND odoslane = 0 AND pokusy < :m)";
         if ($ajOznamenia) {
-            $podm .= " OR ((druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy < :m)";
+            $podm .= ' OR (' . self::LEAD . ' AND oznamene = 0 AND oznam_pokusy < :m)';
         }
         $s = $this->pdo->prepare("SELECT COUNT(*) AS pocet, MIN(vytvorene) AS najstarsi FROM kontakty WHERE $podm");
         $s->execute(['m' => $maxPokusov]);
@@ -155,7 +158,7 @@ SQL);
         $vzdane = (int) $v->fetchColumn();
         $vo = 0;
         if ($ajOznamenia) {
-            $o = $this->pdo->prepare("SELECT COUNT(*) FROM kontakty WHERE (druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy >= ?");
+            $o = $this->pdo->prepare("SELECT COUNT(*) FROM kontakty WHERE " . self::LEAD . " AND oznamene = 0 AND oznam_pokusy >= ?");
             $o->execute([$maxPokusov]);
             $vo = (int) $o->fetchColumn();
         }
@@ -218,7 +221,7 @@ SQL);
     {
         $s = $this->pdo->prepare("SELECT id, vytvorene, druh, email, telefon, suhlas, odoslane, pokusy, chyba_pdf, oznamene, oznam_pokusy, chyba_oznamenia FROM kontakty
             WHERE (druh = 'pdf' AND odoslane = 0 AND pokusy >= :m)
-               OR ((druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy >= :m)
+               OR (" . self::LEAD . " AND oznamene = 0 AND oznam_pokusy >= :m)
             ORDER BY id");
         $s->execute(['m' => $maxPokusov]);
         return $s->fetchAll(\PDO::FETCH_ASSOC);
@@ -229,7 +232,7 @@ SQL);
     {
         $a = $this->pdo->prepare("UPDATE kontakty SET pokusy = 0 WHERE id = ? AND druh = 'pdf' AND odoslane = 0 AND pokusy >= ?");
         $a->execute([$kontaktId, $maxPokusov]);
-        $b = $this->pdo->prepare("UPDATE kontakty SET oznam_pokusy = 0 WHERE id = ? AND (druh = 'makler' OR (druh = 'pdf' AND suhlas = 1)) AND oznamene = 0 AND oznam_pokusy >= ?");
+        $b = $this->pdo->prepare("UPDATE kontakty SET oznam_pokusy = 0 WHERE id = ? AND " . self::LEAD . " AND oznamene = 0 AND oznam_pokusy >= ?");
         $b->execute([$kontaktId, $maxPokusov]);
         return $a->rowCount() + $b->rowCount() > 0;
     }
