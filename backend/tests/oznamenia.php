@@ -46,8 +46,27 @@ $check('druhý beh nič neposiela', ['oznamene' => 0, 'zlyhalo' => 0], (new Ozna
 $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 000 111', 'odhad_id' => $id, 'odhad_kluc' => $idR[1]['odhad_kluc']]);
 $zle = fn() => throw new RuntimeException('SMTP padlo');
 $vysledky = [];
-for ($i = 0; $i < 5; $i++) { $vysledky[] = (new Oznamovac($st, $zle, ['jan@x.sk'], null, 3))->spusti()['zlyhalo']; }
+for ($i = 0; $i < 5; $i++) { $vysledky[] = (new Oznamovac($st, $zle, ['jan@x.sk'], null, 3))->spusti(time() + $i * 86400)['zlyhalo']; }
 $check('zlyhanie sa opakuje najviac 3×', [1, 1, 1, 0, 0], $vysledky);
+
+// Odstup medzi pokusmi: 2 min, 10 min, 1 h, potom 6 h.
+$st->pdo()->exec('UPDATE kontakty SET oznam_pokusy = 0, oznam_posledny = NULL, oznamene = 1');
+$st->pdo()->exec("INSERT INTO kontakty (vytvorene, druh, telefon, oznamene) VALUES ('2026-12-20T10:00:00+00:00', 'makler', '0900 999 888', 0)");
+$bid = (int) $st->pdo()->lastInsertId();
+$t0 = 1_800_000_000;
+$cakaju = fn(int $t) => count(array_filter($st->cakajuceOznamenia(5, 20, $t), fn($l) => (int) $l['id'] === $bid));
+$st->oznamenieZlyhalo($bid, 'x', $t0);
+$check('odstup: po 1. zlyhaní 119 s ešte nie, 120 s áno', [0, 1], [$cakaju($t0 + 119), $cakaju($t0 + 120)]);
+$st->oznamenieZlyhalo($bid, 'x', $t0);
+$check('odstup: po 2. zlyhaní 10 min', [0, 1], [$cakaju($t0 + 599), $cakaju($t0 + 600)]);
+$st->oznamenieZlyhalo($bid, 'x', $t0);
+$check('odstup: po 3. zlyhaní 1 h', [0, 1], [$cakaju($t0 + 3599), $cakaju($t0 + 3600)]);
+$st->oznamenieZlyhalo($bid, 'x', $t0);
+$check('odstup: po 4. zlyhaní 6 h', [0, 1], [$cakaju($t0 + 21599), $cakaju($t0 + 21600)]);
+$st->oznamenieZlyhalo($bid, 'x', $t0);
+$check('odstup: po 5. zlyhaní sa vzdá', 0, $cakaju($t0 + 999999));
+$st->obnovVzdany($bid, 5);
+$check('odstup: „znova“ z fronty ide hneď', 1, $cakaju($t0));
 
 // Migrácia: v databáze spred zavedenia oznámení sa staré leady neoznamujú spätne.
 $subor = sys_get_temp_dir() . '/nacenime-ozn-' . bin2hex(random_bytes(4)) . '.sqlite';

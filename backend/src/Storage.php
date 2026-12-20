@@ -78,6 +78,7 @@ SQL);
         $this->doplnStlpec('kontakty', 'oznam_pokusy', 'INTEGER NOT NULL DEFAULT 0');
         $this->doplnStlpec('kontakty', 'chyba_pdf', 'TEXT'); // posledná chyba odoslania PDF (na diagnostiku vzdaných, bin/fronta.php)
         $this->doplnStlpec('kontakty', 'chyba_oznamenia', 'TEXT'); // posledná chyba oznámenia (e-mail maklérovi, webhook do CRM)
+        $this->doplnStlpec('kontakty', 'oznam_posledny', 'INTEGER'); // čas (epoch) posledného zlyhaného oznámenia: odstup medzi pokusmi
     }
 
     /** Spoločné spojenie pre CRM (rovnaká databáza a nastavenia). */
@@ -243,13 +244,23 @@ SQL);
         return $chyba === '' ? null : mb_substr($chyba, 0, 500);
     }
 
-    /** Leady (telefonát, PDF so súhlasom), o ktorých ešte nepadlo oznámenie maklérovi. @return list<array<string, mixed>> */
-    public function cakajuceOznamenia(int $maxPokusov, int $limit = 20): array
+    /**
+     * Leady (telefonát, PDF so súhlasom), o ktorých ešte nepadlo oznámenie maklérovi. Po zlyhaní sa ďalší pokus
+     * odloží (odstup rastie: 2 min, 10 min, 1 h, potom 6 h), aby oznámenie prežilo aj hodinový výpadok Rozie.
+     * @return list<array<string, mixed>>
+     */
+    public function cakajuceOznamenia(int $maxPokusov, int $limit = 20, ?int $teraz = null): array
     {
         $s = $this->pdo->prepare("SELECT k.id, k.odhad_id, k.vytvorene, k.druh, k.telefon, k.email, k.meno, o.adresa, o.psc, o.obec, o.typ, o.vymera, o.stav, o.vysledok, o.cena_od, o.cena_do, o.dovod, o.predstava_ceny, o.bez_adresy, o.dom_popis
             FROM kontakty k LEFT JOIN odhady o ON o.id = k.odhad_id
-            WHERE (k.druh = 'makler' OR (k.druh = 'pdf' AND k.suhlas = 1)) AND k.oznamene = 0 AND k.oznam_pokusy < ? ORDER BY k.id LIMIT ?");
-        $s->execute([$maxPokusov, $limit]);
+            WHERE (k.druh = 'makler' OR (k.druh = 'pdf' AND k.suhlas = 1)) AND k.oznamene = 0 AND k.oznam_pokusy < :m
+              AND (k.oznam_pokusy = 0 OR k.oznam_posledny IS NULL
+                   OR k.oznam_posledny + CASE k.oznam_pokusy WHEN 1 THEN 120 WHEN 2 THEN 600 WHEN 3 THEN 3600 ELSE 21600 END <= :t)
+            ORDER BY k.id LIMIT :l");
+        $s->bindValue('m', $maxPokusov, \PDO::PARAM_INT);
+        $s->bindValue('t', $teraz ?? time(), \PDO::PARAM_INT);
+        $s->bindValue('l', $limit, \PDO::PARAM_INT);
+        $s->execute();
         return $s->fetchAll(\PDO::FETCH_ASSOC);
     }
 
@@ -258,9 +269,9 @@ SQL);
         $this->pdo->prepare('UPDATE kontakty SET oznamene = 1 WHERE id = ?')->execute([$kontaktId]);
     }
 
-    public function oznamenieZlyhalo(int $kontaktId, string $chyba = ''): void
+    public function oznamenieZlyhalo(int $kontaktId, string $chyba = '', ?int $teraz = null): void
     {
-        $this->pdo->prepare('UPDATE kontakty SET oznam_pokusy = oznam_pokusy + 1, chyba_oznamenia = ? WHERE id = ?')->execute([self::skrat($chyba), $kontaktId]);
+        $this->pdo->prepare('UPDATE kontakty SET oznam_pokusy = oznam_pokusy + 1, chyba_oznamenia = ?, oznam_posledny = ? WHERE id = ?')->execute([self::skrat($chyba), $teraz ?? time(), $kontaktId]);
     }
 
     public function odhadExistuje(int $id): bool

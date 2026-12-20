@@ -115,8 +115,8 @@ $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0905 123 456', 'meno'
 @unlink("$tmp/prijate.log");
 $posli = fn() => null;
 $r1 = (new Oznamovac($st, $posli, [], Oznamovac::webhook("$url/zlyhaj", $tajomstvo)))->spusti();
-$r2 = (new Oznamovac($st, $posli, [], Oznamovac::webhook("$url/podpisany", $tajomstvo)))->spusti();
-$r3 = (new Oznamovac($st, $posli, [], Oznamovac::webhook("$url/podpisany", $tajomstvo)))->spusti();
+$r2 = (new Oznamovac($st, $posli, [], Oznamovac::webhook("$url/podpisany", $tajomstvo)))->spusti(time() + 300); // po odstupe 2 min
+$r3 = (new Oznamovac($st, $posli, [], Oznamovac::webhook("$url/podpisany", $tajomstvo)))->spusti(time() + 600);
 $check('opakovanie: 1. pokus zlyhá, 2. prejde, 3. už nič', [['oznamene' => 0, 'zlyhalo' => 1], ['oznamene' => 1, 'zlyhalo' => 0], ['oznamene' => 0, 'zlyhalo' => 0]], [$r1, $r2, $r3]);
 $p = $prijate();
 $check('opakovanie: oba pokusy nesú rovnaké ID udalosti', ['nacenime-lead-1', 'nacenime-lead-1'], array_column($p, 'id'));
