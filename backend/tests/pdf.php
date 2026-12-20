@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
-foreach (['Config', 'Odhad', 'Validator', 'Storage', 'Adresy', 'Api', 'Pdf', 'OdosielacPdf'] as $c) { require __DIR__ . "/../src/$c.php"; }
+foreach (['Config', 'Odhad', 'Validator', 'Storage', 'Adresy', 'Api', 'Pdf', 'OdosielacPdf', 'RychleOdoslanie'] as $c) { require __DIR__ . "/../src/$c.php"; }
 
-use Nacenime\{Api, Config, Odhad, OdosielacPdf, Pdf, Storage};
+use Nacenime\{Api, Config, Odhad, OdosielacPdf, Pdf, RychleOdoslanie, Storage};
 
 $fail = 0;
 $check = function (string $n, mixed $ocak, mixed $skut) use (&$fail): void {
@@ -46,5 +46,23 @@ $check('PDF: zástupné meno makléra sa nezobrazí', [false, true], [str_contai
 $poz = (new Pdf())->html(['adresa' => null, 'psc' => null, 'obec' => 'Liptovský Mikuláš', 'typ' => 'Pozemok', 'vymera' => 800, 'vysledok' => 'málo dát', 'cena_od' => null, 'cena_do' => null, 'veta' => null]);
 $check('PDF pozemok bez adresy: zhrnutie nezačína bodkou, bez rozpätia', [false, true, true], [str_contains($poz, '<td class="v">. '), str_contains($poz, '<td class="k">Výmera pozemku</td><td class="v">800'), str_contains($poz, 'Cenu vám povie maklér')]);
 $check('PDF: HTML z adresy je escapované', false, str_contains((new Pdf())->html(['adresa' => '<b>x</b>'] + $o), '<b>x</b>'));
+
+// PDF hneď po žiadosti: rovnaký zámok ako cron, takže nikdy nie dvakrát.
+$adr = sys_get_temp_dir() . '/nacenime-hned-' . bin2hex(random_bytes(4));
+mkdir($adr);
+$dbH = "$adr/n.sqlite";
+$stH = new Storage($dbH);
+$apiH = new Api($odhad, new Config([]), $stH);
+$rH = $apiH->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Ružomberok', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 66])[1];
+$apiH->handle('POST', '/api/kontakt/pdf', ['email' => 'hned@x.sk', 'odhad_id' => $rH['odhad_id'], 'odhad_kluc' => $rH['odhad_kluc']]);
+$poslH = [];
+$okH = function (string $komu, string $p, string $t, string $pd, string $n) use (&$poslH): void { $poslH[] = $komu; };
+$drzi = fopen("$adr/odosli-pdf.lock", 'c');
+flock($drzi, LOCK_EX); // práve beží cron
+$check('hneď: keď zámok drží cron, nič sa neodošle (odošle ho cron)', [null, []], [RychleOdoslanie::spusti($dbH, $stH, new Pdf(), $okH), $poslH]);
+flock($drzi, LOCK_UN); fclose($drzi);
+$check('hneď: bez cronu sa PDF odošle', [['odoslane' => 1, 'zlyhalo' => 0, 'preskocene' => 0], ['hned@x.sk']], [RychleOdoslanie::spusti($dbH, $stH, new Pdf(), $okH), $poslH]);
+$check('hneď: cron potom už nič neposiela (žiadny duplikát)', ['odoslane' => 0, 'zlyhalo' => 0, 'preskocene' => 0], (new OdosielacPdf($stH, new Pdf(), $okH))->spusti());
+$check('hneď: zámok sa uvoľní', true, RychleOdoslanie::spusti($dbH, $stH, new Pdf(), $okH) !== null);
 
 exit($fail > 0 ? 1 : 0);

@@ -12,11 +12,14 @@ require __DIR__ . '/../src/Api.php';
 require __DIR__ . '/../src/Posta.php';
 require __DIR__ . '/../src/CrmStorage.php';
 require __DIR__ . '/../src/Crm.php';
+require __DIR__ . '/../src/Pdf.php';
+require __DIR__ . '/../src/OdosielacPdf.php';
+require __DIR__ . '/../src/RychleOdoslanie.php';
 if (is_file(__DIR__ . '/../vendor/autoload.php')) {
     require __DIR__ . '/../vendor/autoload.php'; // PHPMailer pre e-maily z CRM
 }
 
-use Nacenime\{Api, Cesty, Config, Crm, CrmStorage, Odhad, Posta, Storage};
+use Nacenime\{Api, Cesty, Config, Crm, CrmStorage, Odhad, Posta, Pdf, RychleOdoslanie, Storage};
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -85,3 +88,17 @@ try {
 }
 http_response_code($kod);
 echo json_encode($odpoved, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+// PDF hneď po odpovedi (klient nečaká na cron). Len pod PHP-FPM (fastcgi_finish_request), len po úspešnej žiadosti o PDF;
+// NACENIME_PDF_HNED=0 to vypne. Pri akejkoľvek chybe odošle PDF cron ako doteraz.
+if (isset($config, $dbCesta, $cesta, $metoda) && $kod === 200 && $metoda === 'POST' && rtrim($cesta, '/') === '/api/kontakt/pdf'
+    && $config->get('PDF_HNED', '1') !== '0' && function_exists('fastcgi_finish_request') && class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
+    ignore_user_abort(true);
+    set_time_limit(60);
+    fastcgi_finish_request();
+    try {
+        RychleOdoslanie::spusti($dbCesta, new Storage($dbCesta), new Pdf($config->get('KONTAKT_TELEFON', '+421 951 161 561'), $config->get('KONTAKT_EMAIL', 'info@nacenime.sk')), (new Posta($config))->posli(...), $config->get('MAKLER_NAME'));
+    } catch (Throwable $e) {
+        error_log('PDF hneď: ' . $e->getMessage());
+    }
+}
