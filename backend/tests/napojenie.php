@@ -140,7 +140,7 @@ for ($i = 0; $i < 6; $i++) { (new OdosielacPdf($st, $pdf, $zlyhaj))->spusti(); }
 $whZle = Oznamovac::webhook("http://127.0.0.1:$port/api/inbound/nacenime/ine-tajomstvo/", $tajomstvo);
 $o4 = ($o4R = $api->handle('POST', '/api/odhad', ['typ' => 'Byt', 'obec' => 'Martin', 'stav' => 'Kompletná rekonštrukcia', 'vymera' => 70]))[1]['odhad_id'];
 $api->handle('POST', '/api/kontakt/makler', ['telefon' => '0911 222 333', 'odhad_id' => $o4, 'odhad_kluc' => $o4R[1]['odhad_kluc']]);
-for ($i = 0; $i < 6; $i++) { (new Oznamovac($st, fn() => null, [], $whZle))->spusti(); }
+for ($i = 0; $i < 6; $i++) { (new Oznamovac($st, fn() => null, [], $whZle))->spusti(time() + $i * 86400); }
 $f = $st->fronta(true);
 $check('vzdané: 2 PDF a 1 oznámenie', [2, 1], [$f['vzdane'], $f['vzdane_oznamenia']]);
 $st->nastavStav('cron_posledny', (string) time());

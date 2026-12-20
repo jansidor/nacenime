@@ -19,13 +19,14 @@ final class Oznamovac
     public function __construct(private Storage $storage, private $posliText, private array $prijemcovia, private $webhook = null, private int $maxPokusov = 5, private string $crmUrl = '') {}
 
     /** @return array{oznamene: int, zlyhalo: int} */
-    public function spusti(): array
+    public function spusti(?int $teraz = null): array
     {
+        $teraz ??= time();
         $r = ['oznamene' => 0, 'zlyhalo' => 0];
         if ($this->prijemcovia === [] && $this->webhook === null) {
             return $r; // nič nie je nastavené: leady ostávajú neoznámené, kým sa nastavia
         }
-        foreach ($this->storage->cakajuceOznamenia($this->maxPokusov) as $l) {
+        foreach ($this->storage->cakajuceOznamenia($this->maxPokusov, 20, $teraz) as $l) {
             try {
                 [$predmet, $telo] = self::sprava($l, $this->crmUrl);
                 foreach ($this->prijemcovia as $komu) {
@@ -38,7 +39,7 @@ final class Oznamovac
                 $r['oznamene']++;
             } catch (\Throwable $e) {
                 error_log('Oznámenie leadu #' . $l['id'] . ': ' . $e->getMessage());
-                $this->storage->oznamenieZlyhalo((int) $l['id'], $e->getMessage());
+                $this->storage->oznamenieZlyhalo((int) $l['id'], $e->getMessage(), $teraz);
                 $r['zlyhalo']++;
             }
         }
