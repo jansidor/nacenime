@@ -19,12 +19,17 @@ ErrorDocument 404 /404.html
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
     AddType image/webp .webp
+    AddType font/woff2 .woff2
 </IfModule>
 
 # Hosting dáva jpg/png/css/js max-age 8 dní, ale webp (fotky miest a pásu FAQ, ~550 kB) posielal bez cache.
+# Rovnako písma (woff2), video úvodu (mp4, 4,3 MB) a svg (vrstevnice).
 <IfModule mod_expires.c>
     ExpiresActive On
     ExpiresByType image/webp "access plus 8 days"
+    ExpiresByType font/woff2 "access plus 8 days"
+    ExpiresByType video/mp4 "access plus 8 days"
+    ExpiresByType image/svg+xml "access plus 8 days"
 </IfModule>
 
 <IfModule mod_rewrite.c>
