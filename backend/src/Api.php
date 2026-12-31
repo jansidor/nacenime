@@ -41,6 +41,12 @@ final class Api
         if ($ip !== '' && $limit > 0 && $this->storage->zvysLimit(hash('sha256', $ip)) > $limit) {
             return [429, ['chyba' => 'Príliš veľa požiadaviek. Skúste to o chvíľu.']];
         }
+        // Kontakty (e-mail, telefón) majú navyše hodinový strop na IP: bot by inak mohol za minútu poslať desiatky falošných leadov do CRM.
+        $kontaktLimit = (int) $this->config->get('KONTAKT_LIMIT', '30');
+        if ($method === 'POST' && str_starts_with($path, '/api/kontakt/') && $ip !== '' && $kontaktLimit > 0
+            && $this->storage->zvysLimit('kontakt:' . hash('sha256', $ip), null, 3600) > $kontaktLimit) {
+            return [429, ['chyba' => 'Príliš veľa požiadaviek. Skúste to neskôr.']];
+        }
         return match (true) {
             $path === '/api/odhad' => $method === 'POST' ? $this->odhad($body) : $this->chyba(405, 'Použite POST.'),
             $path === '/api/adresa' => $method === 'GET' ? $this->adresy->navrhy(self::param($query, 'q'), self::param($query, 'token')) : $this->chyba(405, 'Použite GET.'),
@@ -105,10 +111,15 @@ final class Api
         $a = is_array($body['adresa'] ?? null) ? $body['adresa'] : [];
         $txt = fn(mixed $x, int $max): ?string => is_string($x) && trim($x) !== '' ? mb_substr(trim($x), 0, $max) : null;
         $num = fn(mixed $x): ?float => is_numeric($x) && is_finite((float) $x) ? (float) $x : null;
+        // Predstava ceny: len rozumné číslo (1 až 100 mil. €). Inak by sa do CRM dostalo záporné alebo pretečené číslo.
         $predstava = Validator::cislo($body['predstava_ceny'] ?? null);
+        $predstava = $predstava !== null && $predstava >= 1 && $predstava <= 100_000_000 ? $predstava : null;
+        $lat = $num($a['lat'] ?? null);
+        $lng = $num($a['lng'] ?? null);
+        [$lat, $lng] = $lat !== null && $lng !== null && abs($lat) <= 90 && abs($lng) <= 180 ? [$lat, $lng] : [null, null];
         return $this->storage->ulozOdhad([
             'adresa' => $txt($a['ulica'] ?? null, 200), 'psc' => $txt($a['psc'] ?? null, 10), 'obec' => $v['obec'],
-            'lat' => $num($a['lat'] ?? null), 'lng' => $num($a['lng'] ?? null),
+            'lat' => $lat, 'lng' => $lng,
             'bez_adresy' => (int) !empty($a['bez_adresy']), 'zo_zalohy' => (int) !empty($a['zo_zalohy']),
             'dovod' => $txt($body['dovod'] ?? null, 60), 'typ' => $v['typ'], 'vymera' => $v['vymera'], 'stav' => $v['stav'],
             'balkon' => $txt($body['balkon'] ?? null, 10), 'predstava_ceny' => $predstava === null ? null : (int) $predstava,

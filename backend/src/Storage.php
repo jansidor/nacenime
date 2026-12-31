@@ -117,10 +117,13 @@ SQL);
     }
 
     /** Zvýši počítadlo pre kľúč v minútovom okne a vráti nový počet; staré okná maže. */
-    public function zvysLimit(string $kluc, ?int $cas = null): int
+    /** Počítadlo požiadaviek v okne ($oknoSekund, predvolene minúta). Staré okná sa mažú po 130 minútach, takže sa dajú miešať minútové a hodinové. */
+    public function zvysLimit(string $kluc, ?int $cas = null, int $oknoSekund = 60): int
     {
-        $okno = intdiv($cas ?? time(), 60);
-        $this->pdo->prepare('DELETE FROM limity WHERE okno < ?')->execute([$okno - 1]);
+        $cas ??= time();
+        $oknoSekund = max(60, $oknoSekund - $oknoSekund % 60);
+        $okno = intdiv($cas, $oknoSekund) * intdiv($oknoSekund, 60); // v minútach od epochy, začiatok okna
+        $this->pdo->prepare('DELETE FROM limity WHERE okno < ?')->execute([intdiv($cas, 60) - 130]);
         $this->pdo->prepare('INSERT INTO limity (kluc, okno, pocet) VALUES (?, ?, 1) ON CONFLICT (kluc, okno) DO UPDATE SET pocet = pocet + 1')->execute([$kluc, $okno]);
         $s = $this->pdo->prepare('SELECT pocet FROM limity WHERE kluc = ? AND okno = ?');
         $s->execute([$kluc, $okno]);
