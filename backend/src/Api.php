@@ -134,7 +134,7 @@ final class Api
         // Strop na príjemcu (NACENIME_PDF_NA_EMAIL za 24 h, predvolene 5): web sa nedá zneužiť na zasypanie cudzej schránky e-mailmi.
         // Odpoveď je rovnaká ako pri úspechu, aby sa strop nedal zisťovať.
         $strop = (int) $this->config->get('PDF_NA_EMAIL', '5');
-        if ($strop > 0 && $id !== null && $this->storage->pocetPdfNaEmail($email, time() - 86400) >= $strop) {
+        if ($strop > 0 && $this->storage->pocetPdfNaEmail($email, time() - 86400) >= $strop) {
             error_log('kontakt/pdf: denný strop na e-mail dosiahnutý, neuložené');
             return [200, ['sprava' => 'Odhad vám pošleme na e-mail.']];
         }

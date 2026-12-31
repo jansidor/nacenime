@@ -193,7 +193,8 @@ final class Odhad
         $horna = $zuzeny ? ($g['median'] + $g['q3']) / 2 : $g['q3'];
         $od = self::round1000($dolna * $vymera - ($predaj ? 0 : $zlavaMax));
         $do = self::round1000($horna * $vymera - ($predaj ? 0 : $zlavaMin));
-        if ($zuzeny && ($od <= 0 || $do > self::MAX_POMER * $od)) {
+        // Dolná hranica 0 € (malá výmera, lacný typ alebo zľava pri ponukách) by sa ukázala ako „od 0 €“; radšej málo dát.
+        if ($od <= 0 || ($zuzeny && $do > self::MAX_POMER * $od)) {
             return self::maloDat();
         }
         if ($nahradny !== null) {

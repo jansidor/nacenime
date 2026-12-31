@@ -38,7 +38,8 @@ function vysledok(c, g, typ, zdroj, uroven, s, vymera, urovenVystup, nahradny = 
   const horna = zuzeny ? (g.median + g.q3) / 2 : g.q3;
   const od = round1000(dolna * vymera - (predaj ? 0 : zlavaMax));
   const dok = round1000(horna * vymera - (predaj ? 0 : zlavaMin));
-  if (zuzeny && (od <= 0 || dok > MAX_POMER * od)) return maloDat();
+  // Dolná hranica 0 € (malá výmera, lacný typ alebo zľava pri ponukách) by sa ukázala ako „od 0 €“; radšej málo dát.
+  if (od <= 0 || (zuzeny && dok > MAX_POMER * od)) return maloDat();
   const veta = (nahradny
     ? [
         predaj ? `Približný odhad podľa ${g.pocet} predajov v susednom okrese ${nahradny}.` : `Približný odhad podľa ${g.pocet} ponúk v susednom okrese ${nahradny}, po odpočítaní bežnej zľavy pri predaji.`,

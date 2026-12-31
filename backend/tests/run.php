@@ -86,4 +86,7 @@ $check('Dom: jediná skupina je rozptýlená, použije sa', ['ok', 9], $pick((ne
 $umely['cennik'][count($umely['cennik']) - 1]['q3'] = 6000;
 $check('Dom: pomer do/od nad 1,8 aj po zúžení → málo dát', ['málo dát', null], $pick((new Odhad($umely))->odhad(['typ' => 'Dom', 'obec' => 'Martin', 'stav' => null, 'vymera' => 120]), ['stav', 'od']));
 
+$check('Chata 10 m²: dolná hranica 0 € → málo dát', 'málo dát', $o->odhad(['typ' => 'Chata', 'obec' => 'Ružomberok', 'stav' => 'Pôvodný', 'vymera' => 10])['stav']);
+$check('Pozemok 10 m² v lacnej obci: dolná hranica 0 € → málo dát', 'málo dát', $o->odhad(['typ' => 'Pozemok', 'obec' => 'Dolný Kubín', 'stav' => null, 'vymera' => 10])['stav']);
+
 exit($fail > 0 ? 1 : 0);
