@@ -58,3 +58,8 @@ test('Dom: zúžené pásmo okolo mediánu a preskočenie malej rozptýlenej sku
   assert.deepEqual(pick(odhad(c, { typ: 'Dom', obec: 'Martin', stav: 'Novostavba', vymera: 120 })),
     { stav: 'ok', zdroj: 'Ponuky', uroven: 'okres', pouzity_stav: 'Novostavba', pocet: 21, od: 237000, do: 356000 });
 });
+
+test('Dolná hranica 0 € sa neukáže ako „od 0 €“, ale ako málo dát', () => {
+  assert.equal(odhad(c, { typ: 'Chata', obec: 'Ružomberok', stav: 'Pôvodný', vymera: 10 }).stav, 'málo dát');
+  assert.equal(odhad(c, { typ: 'Pozemok', obec: 'Dolný Kubín', vymera: 10 }).stav, 'málo dát');
+});
