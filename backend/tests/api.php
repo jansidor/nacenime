@@ -25,6 +25,18 @@ $check('desatinná čiarka', 200, $api->handle('POST', '/api/odhad', ['vymera' =
 foreach (['9', '2001', 'abc', '', '1e3'] as $v) {
     $check("výmera '$v' je neplatná", [422, 'Zadajte výmeru od 10 do 2000 m².'], [($x = $api->handle('POST', '/api/odhad', ['vymera' => $v] + $valid))[0], $x[1]['chyby']['vymera'] ?? null]);
 }
+// predstava ceny a súradnice: nezmyselné hodnoty sa neukladajú
+foreach ([['99999999999999999999', null], [-5, null], ['0', null], ['abc', null], ['150 000', 150000], [100000000, 100000000]] as [$vst, $oc]) {
+    [$a2, $s2] = $nova();
+    $a2->handle('POST', '/api/odhad', ['predstava_ceny' => $vst, 'adresa' => ['lat' => 999, 'lng' => 19.3]] + $valid);
+    $check('predstava ceny ' . json_encode($vst), [$oc, null, null], [($z = $s2->pdo()->query('SELECT predstava_ceny, lat, lng FROM odhady WHERE id = 1')->fetch(PDO::FETCH_NUM))[0] === null ? null : (int) $z[0], $z[1], $z[2]]);
+}
+// hodinový strop kontaktov na IP
+[$a3] = $nova(['NACENIME_KONTAKT_LIMIT' => '3', 'NACENIME_RATE_LIMIT' => '0']);
+$kody = [];
+for ($i = 0; $i < 5; $i++) { $kody[] = $a3->handle('POST', '/api/kontakt/mimo-regionu', ['email' => "a$i@x.sk"], [], '1.2.3.4')[0]; }
+$check('kontakt: po 3 odoslaniach za hodinu 429', [200, 200, 200, 429, 429], $kody);
+$check('kontakt: iná IP prejde, odhad nie je obmedzený', [200, 200], [$a3->handle('POST', '/api/kontakt/mimo-regionu', ['email' => 'b@x.sk'], [], '5.6.7.8')[0], $a3->handle('POST', '/api/odhad', $valid, [], '1.2.3.4')[0]]);
 $check('neznámy typ', 422, $api->handle('POST', '/api/odhad', ['typ' => 'Hrad'] + $valid)[0]);
 $check('pozemok bez stavu', 200, $api->handle('POST', '/api/odhad', ['typ' => 'Pozemok', 'obec' => 'Martin', 'vymera' => 800])[0]);
 $check('mimo regiónu sa neukladá', [200, 'mimo regiónu', false], [($x = $api->handle('POST', '/api/odhad', ['obec' => 'Žilina'] + $valid))[0], $x[1]['stav'], isset($x[1]['odhad_id'])]);

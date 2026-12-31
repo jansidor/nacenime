@@ -1081,8 +1081,8 @@ class Component extends DCLogic {
       back: () => step === 2 && a[1] === 'Dom' && s.domPart > 0 ? this.setState({ domPart: s.domPart - 1, domError: '' }) : step === 3 && a[1] === 'Dom' ? this.go({ step: 2, domPart: 2 }) : step === 0 ? this.go({ screen: s.from }) : this.go({ step: step === 7 && !needObec ? 5 : step === 5 && pozemok ? 2 : step - 1 }),
       submitArea: e => {
         e.preventDefault();
-        const n = Number(String(s.area).replace(',', '.').trim());
-        if (!s.area.trim() || !(n >= 10 && n <= 2000)) return this.setState({ areaError: true });
+        const n = this.cislo(s.area); // rovnaké pravidlo ako server: len číslice, čiarka alebo bodka, medzery sa ignorujú (nie „1e3“ ani „0x20“)
+        if (n == null || !(n >= 10 && n <= 2000)) return this.setState({ areaError: true });
         this.go({ answers: { ...s.answers, 2: n }, step: pozemok ? 5 : 3 }); // pozemok preskakuje stav aj balkón
       },
       resLoading: s.odhadState === 'loading', resError: s.odhadState === 'error', resErrorText: s.odhadChyba || this.TEXT_SERVER, resOk, resNoPrice, resDone: resOk || resNoPrice, showPdf: resOk,
